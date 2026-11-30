@@ -175,6 +175,28 @@ fn a_quiet_session_without_the_app_is_hibernated_and_comes_back_asleep() {
     assert!(!awake.is_exited());
 }
 
+#[cfg(unix)]
+#[test]
+fn a_quiet_claude_waiting_on_a_bash_tool_command_is_not_hibernated() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = daemon(dir.path());
+    let first = registry(&d);
+    let mut waiting = first.create("waiting");
+    let tool = "exec -a \"zsh -c source /h/.claude/shell-snapshots/snapshot-zsh-1.sh\" sleep 30";
+    waiting.start_command(&format!("bash -c 'echo ready; ({tool}) & wait'"), "/", None);
+    let mut idle = first.create("idle");
+    idle.start_command("bash -c 'echo ready; (sleep 30) & wait'", "/", None);
+    waiting.keep_alive();
+    idle.keep_alive();
+    first.hibernate_when_idle(vec!["waiting".into(), "idle".into()], vec![], Duration::from_secs(1)).unwrap();
+    drop((waiting, idle, first));
+    assert!(until(Duration::from_secs(8), || d.info().unwrap().sessions == 1));
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(d.info().unwrap().sessions, 1);
+    let second = registry(&d);
+    assert!(!second.adopt_session("waiting").expect("still running").is_exited());
+}
+
 #[test]
 fn a_big_paste_to_a_busy_program_arrives_whole_without_blocking_the_caller() {
     let dir = tempfile::tempdir().unwrap();

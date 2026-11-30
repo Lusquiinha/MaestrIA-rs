@@ -47,6 +47,7 @@ pub struct TermLog {
     pub enters: usize,
     pub kept: bool,
     pub slept: bool,
+    pub bash_tool: bool,
 }
 
 pub struct FakeTerm(Arc<Mutex<TermLog>>);
@@ -139,6 +140,10 @@ impl Term for FakeTerm {
 
     fn pid(&self) -> Option<u32> {
         self.log().pid
+    }
+
+    fn runs_bash_tool(&self) -> bool {
+        self.log().bash_tool
     }
 
     fn exited(&self) -> bool {

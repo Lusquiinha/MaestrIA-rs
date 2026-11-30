@@ -67,6 +67,91 @@ fn shell_without_children(_: u32) -> bool {
     true
 }
 
+#[cfg(any(test, unix))]
+const BASH_TOOL_MARK: &str = "/shell-snapshots/snapshot-";
+
+#[cfg(target_os = "linux")]
+pub fn runs_bash_tool(pid: u32) -> bool {
+    let mut level = vec![pid];
+    for _ in 0..3 {
+        let children: Vec<u32> = level.iter().flat_map(|p| children_of(*p)).collect();
+        if children.iter().any(|c| {
+            let cmdline = std::fs::read(format!("/proc/{c}/cmdline")).unwrap_or_default();
+            String::from_utf8_lossy(&cmdline).contains(BASH_TOOL_MARK)
+        }) {
+            return true;
+        }
+        level = children;
+    }
+    false
+}
+
+#[cfg(target_os = "linux")]
+fn children_of(pid: u32) -> Vec<u32> {
+    let Ok(tasks) = std::fs::read_dir(format!("/proc/{pid}/task")) else { return Vec::new() };
+    tasks
+        .flatten()
+        .filter_map(|t| std::fs::read_to_string(t.path().join("children")).ok())
+        .flat_map(|c| c.split_whitespace().filter_map(|p| p.parse().ok()).collect::<Vec<u32>>())
+        .collect()
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+pub fn runs_bash_tool(pid: u32) -> bool {
+    runs_bash_tool_by_ps(pid)
+}
+
+#[cfg(windows)]
+pub fn runs_bash_tool(_: u32) -> bool {
+    false
+}
+
+#[cfg(all(unix, any(test, not(target_os = "linux"))))]
+fn runs_bash_tool_by_ps(pid: u32) -> bool {
+    bash_tool_in_listing(&ps_listing(), pid)
+}
+
+#[cfg(all(unix, any(test, not(target_os = "linux"))))]
+fn ps_listing() -> std::sync::Arc<str> {
+    use std::sync::{Arc, Mutex};
+    use std::time::Instant;
+    const FRESH: Duration = Duration::from_secs(5);
+    static LAST: Mutex<Option<(Instant, Arc<str>)>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, listing)) = last.as_ref().filter(|(at, _)| at.elapsed() < FRESH) {
+        return listing.clone();
+    }
+    let out = std::process::Command::new("ps")
+        .args(["-A", "-ww", "-o", "pid=", "-o", "ppid=", "-o", "command="])
+        .stderr(std::process::Stdio::null())
+        .output();
+    let listing: Arc<str> = out.map(|o| String::from_utf8_lossy(&o.stdout).into()).unwrap_or_else(|_| "".into());
+    *last = Some((Instant::now(), listing.clone()));
+    listing
+}
+
+#[cfg(any(test, all(unix, not(target_os = "linux"))))]
+fn bash_tool_in_listing(listing: &str, pid: u32) -> bool {
+    let rows: Vec<(u32, u32, &str)> = listing
+        .lines()
+        .filter_map(|line| {
+            let mut cols = line.split_whitespace();
+            let child = cols.next()?.parse().ok()?;
+            let parent = cols.next()?.parse().ok()?;
+            Some((child, parent, line))
+        })
+        .collect();
+    let mut level = vec![pid];
+    for _ in 0..3 {
+        let children: Vec<&(u32, u32, &str)> = rows.iter().filter(|r| level.contains(&r.1)).collect();
+        if children.iter().any(|r| r.2.contains(BASH_TOOL_MARK)) {
+            return true;
+        }
+        level = children.iter().map(|r| r.0).collect();
+    }
+    false
+}
+
 #[cfg(unix)]
 pub fn redraw(pty: impl std::os::fd::AsFd) {
     if let Ok(group) = rustix::termios::tcgetpgrp(pty) {
@@ -83,5 +168,53 @@ mod tests {
         assert!(!hang_up(0));
         assert!(!hang_up(1));
         assert!(!force_kill(1));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn spots_a_bash_tool_command_among_descendants() {
+        use std::os::unix::process::CommandExt;
+        use std::process::Command;
+        let script = "exec -a 'zsh -c source /home/u/.claude/shell-snapshots/snapshot-zsh-1.sh' sleep 30 & wait";
+        let mut tool = Command::new("bash").args(["-c", script]).process_group(0).spawn().unwrap();
+        let mut plain = Command::new("bash").args(["-c", "sleep 30 & wait"]).process_group(0).spawn().unwrap();
+        let found = (0..100).any(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            runs_bash_tool(tool.id())
+        });
+        let forked = (0..100).any(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            !children_of(plain.id()).is_empty()
+        });
+        let missed = forked && !runs_bash_tool(plain.id());
+        let by_ps = runs_bash_tool_by_ps(tool.id()) && !runs_bash_tool_by_ps(plain.id());
+        force_kill(tool.id());
+        force_kill(plain.id());
+        let _ = (tool.wait(), plain.wait());
+        assert!(found);
+        assert!(missed);
+        assert!(by_ps);
+    }
+
+    #[test]
+    fn listing_finds_the_mark_up_to_three_levels_below() {
+        let listing = "\
+  10     1 claude
+  11    10 node mcp-server.js
+  12    10 /bin/zsh -c source /Users/u/.claude/shell-snapshots/snapshot-zsh-1.sh && eval 'sleep 300'
+  13    12 sleep 300
+  20     1 claude
+  21    20 node mcp-server.js
+  30     1 bash
+  31    30 bash
+  32    31 bash
+  33    32 bash
+  34    33 /bin/zsh -c source /Users/u/.claude/shell-snapshots/snapshot-zsh-2.sh
+";
+        assert!(bash_tool_in_listing(listing, 10));
+        assert!(!bash_tool_in_listing(listing, 20));
+        assert!(bash_tool_in_listing(listing, 31));
+        assert!(!bash_tool_in_listing(listing, 30));
+        assert!(!bash_tool_in_listing(listing, 12));
     }
 }

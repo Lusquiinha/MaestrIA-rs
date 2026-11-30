@@ -475,7 +475,7 @@ async fn tint_colors_the_tab_shows_in_the_list_and_null_clears_it() {
 }
 
 #[tokio::test]
-async fn an_idle_claude_lists_its_prompt_suggestion_and_its_background_agents() {
+async fn an_idle_claude_lists_its_prompt_suggestion_and_its_background_work() {
     let mut rig = Rig::new();
     rig.s1();
     let id = claude(&mut rig, "c1");
@@ -490,6 +490,10 @@ async fn an_idle_claude_lists_its_prompt_suggestion_and_its_background_agents() 
     let resting = row(rpc(&mut rig, &p, "sessions.list", json!({})).await.unwrap());
     assert_eq!(resting["promptSuggestion"], json!("roda os testes"));
     assert_eq!(resting["backgroundAgents"], json!(2));
+    assert_eq!(resting["backgroundCommands"], json!(false));
+    rig.terms.edit(&id, |l| l.bash_tool = true);
+    let waiting = row(rpc(&mut rig, &p, "sessions.list", json!({})).await.unwrap());
+    assert_eq!(waiting["backgroundCommands"], json!(true));
     rig.tm(&id).hooks.status = ClaudeStatus::Working;
     let busy = row(rpc(&mut rig, &p, "sessions.list", json!({})).await.unwrap());
     assert_eq!(busy["promptSuggestion"], Value::Null);
