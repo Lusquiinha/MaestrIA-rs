@@ -175,6 +175,7 @@ fn a_quiet_session_without_the_app_is_hibernated_and_comes_back_asleep() {
     assert!(!awake.is_exited());
 }
 
+#[cfg(unix)]
 #[test]
 fn a_quiet_claude_waiting_on_a_bash_tool_command_is_not_hibernated() {
     let dir = tempfile::tempdir().unwrap();
@@ -259,6 +260,7 @@ fn shell_left_alone(dir: &Path, typed: &str) -> (Ptyd, TermRegistry) {
     (d.clone(), registry(&d))
 }
 
+#[cfg(unix)]
 #[test]
 fn a_shell_idle_at_its_prompt_is_hibernated_and_comes_back_asleep() {
     let dir = tempfile::tempdir().unwrap();

@@ -1,9 +1,30 @@
 use std::time::Duration;
 
+#[cfg(unix)]
 use rustix::process::{Pid, Signal, kill_process, kill_process_group};
 
 pub const GRACE: Duration = Duration::from_secs(3);
 
+#[cfg(windows)]
+fn signal(pid: u32) -> bool {
+    if pid <= 4 {
+        return false;
+    }
+    mx_core::proc::kill_group(pid, true);
+    true
+}
+
+#[cfg(windows)]
+pub fn hang_up(pid: u32) -> bool {
+    signal(pid)
+}
+
+#[cfg(windows)]
+pub fn force_kill(pid: u32) -> bool {
+    signal(pid)
+}
+
+#[cfg(unix)]
 fn signal(pid: u32, sig: Signal) -> bool {
     let Some(pid) = i32::try_from(pid).ok().filter(|p| *p > 1).and_then(Pid::from_raw) else {
         return false;
@@ -11,19 +32,23 @@ fn signal(pid: u32, sig: Signal) -> bool {
     kill_process_group(pid, sig).is_ok() || kill_process(pid, sig).is_ok()
 }
 
+#[cfg(unix)]
 pub fn hang_up(pid: u32) -> bool {
     signal(pid, Signal::HUP)
 }
 
+#[cfg(unix)]
 pub fn force_kill(pid: u32) -> bool {
     signal(pid, Signal::KILL)
 }
 
+#[cfg(unix)]
 pub fn exit_code(status: &std::process::ExitStatus) -> Option<i32> {
     use std::os::unix::process::ExitStatusExt;
     status.code().or_else(|| status.signal().map(|s| -s))
 }
 
+#[cfg(unix)]
 pub fn idle_shell(pty: impl std::os::fd::AsFd, pid: u32) -> bool {
     let Ok(group) = rustix::termios::tcgetpgrp(pty) else { return false };
     Pid::as_raw(Some(group)) as u32 == pid && shell_without_children(pid)
@@ -37,11 +62,12 @@ fn shell_without_children(pid: u32) -> bool {
     SHELLS.contains(&comm.trim()) && children.trim().is_empty()
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(all(unix, not(target_os = "linux")))]
 fn shell_without_children(_: u32) -> bool {
     true
 }
 
+#[cfg(any(test, unix))]
 const BASH_TOOL_MARK: &str = "/shell-snapshots/snapshot-";
 
 #[cfg(target_os = "linux")]
@@ -70,17 +96,22 @@ fn children_of(pid: u32) -> Vec<u32> {
         .collect()
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(all(unix, not(target_os = "linux")))]
 pub fn runs_bash_tool(pid: u32) -> bool {
     runs_bash_tool_by_ps(pid)
 }
 
-#[cfg(any(test, not(target_os = "linux")))]
+#[cfg(windows)]
+pub fn runs_bash_tool(_: u32) -> bool {
+    false
+}
+
+#[cfg(all(unix, any(test, not(target_os = "linux"))))]
 fn runs_bash_tool_by_ps(pid: u32) -> bool {
     bash_tool_in_listing(&ps_listing(), pid)
 }
 
-#[cfg(any(test, not(target_os = "linux")))]
+#[cfg(all(unix, any(test, not(target_os = "linux"))))]
 fn ps_listing() -> std::sync::Arc<str> {
     use std::sync::{Arc, Mutex};
     use std::time::Instant;
@@ -99,7 +130,7 @@ fn ps_listing() -> std::sync::Arc<str> {
     listing
 }
 
-#[cfg(any(test, not(target_os = "linux")))]
+#[cfg(any(test, all(unix, not(target_os = "linux"))))]
 fn bash_tool_in_listing(listing: &str, pid: u32) -> bool {
     let rows: Vec<(u32, u32, &str)> = listing
         .lines()
@@ -121,6 +152,7 @@ fn bash_tool_in_listing(listing: &str, pid: u32) -> bool {
     false
 }
 
+#[cfg(unix)]
 pub fn redraw(pty: impl std::os::fd::AsFd) {
     if let Ok(group) = rustix::termios::tcgetpgrp(pty) {
         let _ = kill_process_group(group, Signal::WINCH);
