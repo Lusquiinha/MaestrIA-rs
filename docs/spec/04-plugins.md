@@ -436,7 +436,7 @@ Params validated by `_text(key)` are required strings (`"<key>" é obrigatório`
   "id": "tab3", "kind": "claude|shell|reader|setup|plugin", "title": "...", "cwd": "...",
   "folder": "<folder root>", "branch": "...", "status": "<ClaudeStatus name>",
   "statusLabel": "<label>", "needsYou": bool, "sessionId": "<resume id or null>",
-  "done": bool, "hibernated": bool, "exited": bool, "tint": "<tint name>"|null, "promptSuggestion": string|null, "backgroundAgents": int, "onScreen": bool, "focused": bool,
+  "done": bool, "hibernated": bool, "exited": bool, "tint": "<tint name>"|null, "promptSuggestion": string|null, "backgroundAgents": int, "backgroundCommands": bool, "onScreen": bool, "focused": bool,
   "startedAt": "<ISO-8601 local, no Z>", "project": "<name|null>", "featureOrHotfix": "<name|null>",
   "featureOrHotfixKind": "feature|hotfix|null", "workspaces": ["..."], "launcher": "<name|null>",
   "owner": "<pluginId|null>", "embedded": bool,
@@ -444,7 +444,7 @@ Params validated by `_text(key)` are required strings (`"<key>" é obrigatório`
   "activity": { "prompts": int, "tools": int, "touched": [path], "lastPrompt": str|null, "lastMessage": str|null }
 }
 ```
-`activity` only when the caller has `hooks`. `needsYou = !done && status ∈ {waitingInput, waitingAnswer, waitingPermission}`.
+`activity` only when the caller has `hooks`. `backgroundCommands`: the tab's claude still has a Bash tool command alive (a `run_in_background` one when it is at rest). `needsYou = !done && status ∈ {waitingInput, waitingAnswer, waitingPermission}`.
 ClaudeStatus names/labels: `unknown` `—`, `starting` `Abrindo`, `ready` `Pronto`, `working` `Pensando`,
 `tool` `Rodando`, `waitingInput` `Esperando você`, `waitingAnswer` `Pergunta`,
 `waitingPermission` `Permissão`, `idle` `Ocioso`, `ended` `Encerrada`.

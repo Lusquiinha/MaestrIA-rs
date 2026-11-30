@@ -54,6 +54,13 @@ impl Store {
         self.terms.get(&t.id).and_then(|term| term.prompt_suggestion())
     }
 
+    fn runs_background_command(&self, t: &Tab) -> bool {
+        t.kind == TabKind::Claude
+            && !t.hibernated
+            && !t.exited
+            && self.terms.get(&t.id).is_some_and(|term| term.runs_bash_tool())
+    }
+
     pub(crate) fn session_json(&self, t: &Tab) -> SessionJson {
         let feature = self.feature_of(t).map(|f| (f.name.clone(), f.kind));
         SessionJson {
@@ -71,6 +78,7 @@ impl Store {
             tint: t.tint,
             prompt_suggestion: self.prompt_suggestion_of(t),
             background_agents: t.hooks.forks_out as i64,
+            background_commands: self.runs_background_command(t),
             on_screen: self.is_open(&t.id),
             focused: self.focused.as_deref() == Some(t.id.as_str()),
             started_at: iso8601(&t.started_at),

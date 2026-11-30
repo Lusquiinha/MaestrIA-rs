@@ -225,6 +225,7 @@ fn session(id: &str, owner: Option<&str>, tag: Option<&str>) -> SessionJson {
         tint: None,
         prompt_suggestion: None,
         background_agents: 0,
+        background_commands: false,
         on_screen: true,
         focused: false,
         started_at: "2026-09-23T10:00:00.000".into(),
