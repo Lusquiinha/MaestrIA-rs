@@ -112,6 +112,9 @@ pub trait Term: TermInput + Send {
     fn relaunch(&mut self, command: &str, cwd: &str);
     fn submit(&mut self, text: &str);
     fn pid(&self) -> Option<u32>;
+    fn runs_bash_tool(&self) -> bool {
+        false
+    }
     fn exited(&self) -> bool;
     fn exit_code(&self) -> Option<i32>;
 }

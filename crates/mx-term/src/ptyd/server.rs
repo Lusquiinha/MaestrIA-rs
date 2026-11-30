@@ -124,16 +124,22 @@ impl Session {
     }
 
     fn due_to_hibernate(&self) -> bool {
-        let mut m = lock(&self.mirror);
+        let m = lock(&self.mirror);
         let due = m.client.is_none()
             && !m.hibernating
             && m.exited.is_none()
             && m.hibernate_after.is_some_and(|after| m.quiet_since.elapsed() >= after)
             && (!m.idle_shell || signals::idle_shell(&*lock(&self.pty), self.pid));
-        if due {
-            m.hibernating = true;
+        drop(m);
+        if !due || signals::runs_bash_tool(self.pid) {
+            return false;
         }
-        due
+        let mut m = lock(&self.mirror);
+        if m.hibernating || m.client.is_some() {
+            return false;
+        }
+        m.hibernating = true;
+        true
     }
 
     fn sync_deadline(&self) -> Option<Instant> {
