@@ -134,6 +134,7 @@ impl Store {
                 let since = t.rested_at.or(t.hooks.last_event_at).unwrap_or(t.started_at);
                 now - since >= limit
             })
+            .filter(|t| !self.terms.get(&t.id).is_some_and(|term| term.runs_bash_tool()))
             .map(|t| t.id.clone())
             .collect();
         for id in due {

@@ -56,6 +56,10 @@ impl Term for TerminalSession {
         self.child_pid()
     }
 
+    fn runs_bash_tool(&self) -> bool {
+        self.child_pid().is_some_and(crate::signals::runs_bash_tool)
+    }
+
     fn exited(&self) -> bool {
         self.is_exited()
     }

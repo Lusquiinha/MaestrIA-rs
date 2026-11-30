@@ -164,6 +164,19 @@ fn h14_a_handoff_target_stays_awake() {
 }
 
 #[test]
+fn a_bash_command_left_in_the_background_keeps_it_awake() {
+    let mut rig = fixture();
+    rested(&mut rig, TimeDelta::hours(2));
+    rig.terms.edit("t1", |l| l.bash_tool = true);
+    let now = rig.now();
+    rig.s.hibernate_idle(now);
+    assert!(!rig.t("t1").hibernated);
+    rig.terms.edit("t1", |l| l.bash_tool = false);
+    rig.s.hibernate_idle(now);
+    assert!(rig.t("t1").hibernated);
+}
+
+#[test]
 fn h15_zero_minutes_turns_it_off() {
     let mut rig = fixture();
     rested(&mut rig, TimeDelta::days(1));
