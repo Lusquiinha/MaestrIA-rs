@@ -504,6 +504,33 @@ mod tests {
         assert!(pane_renders(&root, cx) > before);
     }
 
+    #[gpui::test]
+    fn a_zoomed_pane_keeps_only_its_own_header_for_the_spinner_layer(cx: &mut gpui::TestAppContext) {
+        let (root, host, cx) = mount(cx);
+        let folder = mx_core::model::Folder::new("/repo", "repo");
+        let (a, b) = cx.update(|_, cx| {
+            let mut ids = (String::new(), String::new());
+            update_store(&host, cx, |s| {
+                let a = s.open_shell(&folder, None, None, None, None);
+                let b = s.open_shell_toward(&folder, None, mx_core::layout::DropSide::Right);
+                ids = (a, b);
+            });
+            ids
+        });
+        cx.run_until_parked();
+        let panes = root.read_with(cx, |r, _| r.panes.clone());
+        let headers = |cx: &mut gpui::VisualTestContext| panes.read_with(cx, |p, _| p.header_views().len());
+        assert_eq!(headers(cx), 2);
+
+        cx.update(|_, cx| update_store(&host, cx, |s| s.toggle_zoom_of(&b)));
+        cx.run_until_parked();
+        assert_eq!(headers(cx), 1, "o cabeçalho escondido de {a} não pode deixar slot de spinner na camada");
+
+        cx.update(|_, cx| update_store(&host, cx, |s| s.toggle_zoom_of(&b)));
+        cx.run_until_parked();
+        assert_eq!(headers(cx), 2);
+    }
+
     #[test]
     fn a_pane_change_leaves_the_sidebar_alone() {
         let c = Changes {
