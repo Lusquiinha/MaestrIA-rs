@@ -562,7 +562,10 @@ impl Render for PaneArea {
         let screen = store.screen().map(str::to_owned);
         let zoomed = store.zoomed().map(str::to_owned);
         let show_focus = zoomed.is_none() && store.pane_count() > 1 && window.is_window_active();
-        let ids = tree.as_ref().map(PaneNode::order).unwrap_or_default();
+        let ids = match zoomed.as_deref() {
+            Some(z) => vec![z.to_owned()],
+            None => tree.as_ref().map(PaneNode::order).unwrap_or_default(),
+        };
         self.sync_changes(window, cx);
         self.sync_headers(&ids, show_focus, &mx, window, cx);
         let edges = tree.as_ref().filter(|_| cx.has_active_drag()).map(|tree| self.edge_layer(tree, &mx, cx));
