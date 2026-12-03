@@ -114,14 +114,15 @@ impl Remotes {
     fn save(&self) {
         let list: Vec<Value> = self.hosts.iter().map(|h| h.host.to_json()).collect();
         let text = serde_json::to_string_pretty(&list).unwrap_or_default();
-        if let Err(err) = std::fs::write(&self.path, text) {
-            log::warn!("remote: could not save {}: {err}", self.path.display());
-            return;
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&self.path, std::fs::Permissions::from_mode(0o600));
+        match std::fs::write(&self.path, text) {
+            Err(err) => log::warn!("remote: could not save {}: {err}", self.path.display()),
+            #[cfg(unix)]
+            Ok(()) => {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&self.path, std::fs::Permissions::from_mode(0o600));
+            }
+            #[cfg(not(unix))]
+            Ok(()) => {}
         }
     }
 
