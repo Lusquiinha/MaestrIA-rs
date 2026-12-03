@@ -1,0 +1,115 @@
+use gpui::{
+    AnyElement, AppContext, Context, Entity, FontWeight, IntoElement, ParentElement, Render, Styled, Subscription, Window, div,
+    prelude::FluentBuilder, px, InteractiveElement, StatefulInteractiveElement,
+};
+
+use super::chat::{ChatEvent, RemoteChat};
+use super::rows::{host_row, pair_dialog, session_row};
+use super::{Remotes, open_chat};
+use crate::app::icons::Icon;
+use crate::app::theme::Mx;
+use crate::chrome::widgets::{Button, ButtonKind};
+use crate::sidebar::widgets::row_button;
+
+pub struct RemotePanel {
+    remotes: Entity<Remotes>,
+    chat: Option<(Entity<RemoteChat>, Subscription)>,
+    _watch: Subscription,
+}
+
+impl RemotePanel {
+    pub fn new(remotes: Entity<Remotes>, cx: &mut Context<Self>) -> Self {
+        let watch = cx.observe(&remotes, |_, _, cx| cx.notify());
+        RemotePanel { remotes, chat: None, _watch: watch }
+    }
+
+    fn open(&mut self, address: String, tab: String, window: &mut Window, cx: &mut Context<Self>) {
+        let remotes = self.remotes.clone();
+        let chat = cx.new(|cx| RemoteChat::new(remotes, address, tab, true, window, cx));
+        let sub = cx.subscribe_in(&chat, window, |this, chat, ev: &ChatEvent, _, cx| {
+            let key = chat.read(cx).key();
+            this.chat = None;
+            if matches!(ev, ChatEvent::PopOut) {
+                open_chat(&key.0, &key.1, cx);
+            }
+            cx.notify();
+        });
+        self.chat = Some((chat, sub));
+        cx.notify();
+    }
+
+    fn list(&self, mx: &Mx, cx: &mut Context<Self>) -> AnyElement {
+        let me = cx.entity().downgrade();
+        let r = self.remotes.read(cx);
+        let mut body = div()
+            .id("remote-list")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .pt(px(4.))
+            .pb(px(20.))
+            .flex()
+            .flex_col();
+        if r.hosts.is_empty() {
+            body = body.child(
+                div()
+                    .p(px(20.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.))
+                    .text_size(px(12.5))
+                    .line_height(px(12.5 * 1.55))
+                    .text_color(mx.fg_faint)
+                    .child(if r.pairing {
+                        "Pareando…"
+                    } else {
+                        "As sessões de outra Maestria, pela rede de casa ou pela Tailscale.\n\nNa outra máquina, abra a aba Remote e clique em \"parear um celular\": ela mostra o endereço e um código de 6 dígitos."
+                    })
+                    .when(!r.pairing, |d| {
+                        d.child(div().child(Button::new("remote-pair-empty", "Parear um computador", ButtonKind::Primary).on_click(pair_dialog)))
+                    }),
+            );
+        }
+        for h in &r.hosts {
+            body = body.child(host_row(mx, h));
+            for s in &h.sessions {
+                let (address, tab) = (h.host.address.clone(), s.id());
+                let me = me.clone();
+                body = body.child(session_row(mx, h, s, move |window, cx| {
+                    let (address, tab) = (address.clone(), tab.clone());
+                    me.update(cx, |p, cx| p.open(address, tab, window, cx)).ok();
+                }));
+            }
+        }
+        body.into_any_element()
+    }
+}
+
+impl Render for RemotePanel {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some((chat, _)) = &self.chat {
+            return div().size_full().child(chat.clone()).into_any_element();
+        }
+        let mx = Mx::get(cx).clone();
+        let header = div()
+            .h(px(42.))
+            .flex_none()
+            .pl(px(14.))
+            .pr(px(8.))
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .border_b_1()
+            .border_color(mx.border)
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(mx.fg_dim)
+                    .child("Outros computadores"),
+            )
+            .child(div().id("remote-pair-wrap").child(row_button(&mx, "remote-pair", Icon::Add, "Parear outro computador", pair_dialog)));
+        div().size_full().flex().flex_col().child(header).child(self.list(&mx, cx)).into_any_element()
+    }
+}

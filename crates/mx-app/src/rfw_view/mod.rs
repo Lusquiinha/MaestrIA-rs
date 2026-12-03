@@ -13,6 +13,7 @@ mod drag;
 mod grid;
 mod icon_paths;
 mod icons;
+pub use icons::named as material;
 mod key_listener;
 mod layout;
 mod menu;

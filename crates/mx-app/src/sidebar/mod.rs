@@ -5,10 +5,10 @@ mod search;
 mod tab_row;
 mod trays;
 mod tree;
-mod widgets;
+pub(crate) mod widgets;
 
 use gpui::{
-    AnyElement, App, Context, Div, ElementId, Entity, FocusHandle, FontWeight, InteractiveElement, IntoElement,
+    AnyElement, App, AppContext, Context, Div, ElementId, Entity, FocusHandle, FontWeight, InteractiveElement, IntoElement,
     ParentElement, Render, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement, Styled, Window, div, px,
 };
 use mx_core::model::sidebar::RowKey;
@@ -40,6 +40,7 @@ pub struct Sidebar {
     hover: Hover,
     row_hint: Option<mx_store::DropHint>,
     lifted: Option<mx_store::RowPlace>,
+    remote: Option<Entity<crate::remote::RemotePanel>>,
 }
 
 pub fn no_hits_text(query: &str, filters: usize) -> String {
@@ -60,6 +61,9 @@ impl Sidebar {
         let search_focus = cx.focus_handle();
         cx.on_focus(&search_focus, window, |_, _, cx| cx.notify()).detach();
         cx.on_blur(&search_focus, window, |_, _, cx| cx.notify()).detach();
+        if let Some(remotes) = crate::remote::get(cx) {
+            cx.observe(&remotes, |_, _, cx| cx.notify()).detach();
+        }
         Sidebar {
             host,
             search_focus,
@@ -70,6 +74,7 @@ impl Sidebar {
             hover: Hover::default(),
             row_hint: None,
             lifted: None,
+            remote: None,
         }
     }
 
@@ -298,6 +303,12 @@ impl Render for Sidebar {
             .overflow_hidden();
         if let Some(view) = plugin_tab {
             return frame.child(view);
+        }
+        if crate::remote::shown(&self.host.read(cx).store, cx)
+            && let Some(remotes) = crate::remote::get(cx)
+        {
+            let panel = self.remote.get_or_insert_with(|| cx.new(|cx| crate::remote::RemotePanel::new(remotes, cx)));
+            return frame.child(panel.clone());
         }
         let now = std::time::Instant::now();
         if self.hover.moving(now) {

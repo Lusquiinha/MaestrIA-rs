@@ -32,6 +32,9 @@ log.workspace = true
 env_logger.workspace = true
 # xattr 0.2.3 (via gpui_http_client -> zed-async-tar) needs libc::ENOATTR, removed in libc 0.2.190
 libc.workspace = true
+reqwest.workspace = true
+tokio-tungstenite = "0.29"
+futures-util = "0.3"
 
 [lints]
 workspace = true

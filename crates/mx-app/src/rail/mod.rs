@@ -17,6 +17,7 @@ pub const WIDTH: f32 = 36.;
 pub struct Rail {
     host: Entity<StoreHost>,
     watch: Option<gpui::Subscription>,
+    remote_watch: Option<gpui::Subscription>,
 }
 
 pub fn sessions_tooltip(current: bool, waiting: usize, keys: &[String]) -> String {
@@ -34,7 +35,7 @@ pub fn sessions_tooltip(current: bool, waiting: usize, keys: &[String]) -> Strin
 
 impl Rail {
     pub fn new(host: Entity<StoreHost>) -> Rail {
-        Rail { host, watch: None }
+        Rail { host, watch: None, remote_watch: None }
     }
 }
 
@@ -87,6 +88,27 @@ pub fn text_badge(mx: &Mx, text: String, bg: Hsla) -> impl IntoElement {
         .child(text)
 }
 
+fn remote_button(mx: &Mx, host: &Entity<StoreHost>, selected: bool, waiting: usize) -> gpui::AnyElement {
+    let host = host.clone();
+    let tooltip = if waiting > 0 { format!("Outros computadores — {waiting} esperando por você") } else { "Outros computadores".into() };
+    rail_button(mx, "rail-remote", selected)
+        .child(crate::rfw_view::material("lan_outlined", 18., if selected { mx.fg } else { mx.fg_faint }))
+        .tooltip(tip(SharedString::from(tooltip)))
+        .on_click(move |_, _, cx: &mut App| {
+            let was = crate::remote::get(cx).is_some_and(|r| r.read(cx).shown);
+            crate::remote::set_shown(true, cx);
+            update_store(&host, cx, |s| {
+                if was || s.prefs().sidebar_hidden || s.shown_plugin().is_some() {
+                    s.show_sidebar_view(None)
+                }
+            });
+        })
+        .when(waiting > 0 && !selected, |d| {
+            d.child(div().absolute().right(px(1.)).bottom(px(1.)).child(text_badge(mx, waiting.to_string(), mx.yellow)))
+        })
+        .into_any_element()
+}
+
 impl Render for Rail {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.watch.is_none() {
@@ -96,10 +118,17 @@ impl Render for Rail {
                 }
             }));
         }
+        if self.remote_watch.is_none()
+            && let Some(r) = crate::remote::get(cx)
+        {
+            self.remote_watch = Some(cx.observe(&r, |_, _, cx| cx.notify()));
+        }
         let mx = Mx::get(cx).clone();
         let store = &self.host.read(cx).store;
         let prefs = store.prefs();
-        let current = store.shown_plugin().is_none() && !prefs.sidebar_hidden;
+        let remote_on = crate::remote::shown(store, cx) && !prefs.sidebar_hidden;
+        let current = store.shown_plugin().is_none() && !prefs.sidebar_hidden && !remote_on;
+        let remote = crate::remote::enabled(store).then(|| remote_button(&mx, &self.host, remote_on, crate::remote::needing_you(cx)));
         let items = plugins::items(store);
         let waiting = store.waiting_sessions();
         let badge = waiting.first().map(|t| mx.status(t.status()));
@@ -115,6 +144,15 @@ impl Render for Rail {
             ))
             .tooltip(tip(SharedString::from(tooltip)))
             .on_click(move |_, _, cx: &mut App| {
+                if crate::remote::get(cx).is_some_and(|r| r.read(cx).shown) {
+                    crate::remote::set_shown(false, cx);
+                    update_store(&host, cx, |s| {
+                        if s.prefs().sidebar_hidden || s.shown_plugin().is_some() {
+                            s.show_sidebar_view(None)
+                        }
+                    });
+                    return;
+                }
                 update_store(&host, cx, |s| s.show_sidebar_view(None))
             });
         if let (false, Some(color)) = (current, badge) {
@@ -141,6 +179,7 @@ impl Render for Rail {
             .flex_col()
             .gap(px(4.))
             .child(sessions)
+            .children(remote)
             .child(rule(&mx))
             .children(items.into_iter().enumerate().map(|(i, item)| plugins::button(&mx, &self.host, i, item)))
             .when(has_plugins, |d| d.child(rule(&mx)))

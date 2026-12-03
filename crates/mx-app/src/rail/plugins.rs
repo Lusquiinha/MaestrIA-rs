@@ -80,6 +80,7 @@ pub fn button(mx: &Mx, host: &Entity<StoreHost>, at: usize, item: RailItem) -> A
         .tooltip(tip(SharedString::from(rail_tooltip(&item.name, item.open))))
         .on_click(move |_, _, cx: &mut App| {
             let id = id.clone();
+            crate::remote::set_shown(false, cx);
             update_store(&click_host, cx, |s| s.show_sidebar_view(Some(&id)))
         })
         .on_drag(drag, |d: &RailDrag, _, _, cx| cx.new(|_| d.clone()))

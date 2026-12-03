@@ -45,6 +45,7 @@ pub fn open_main_window(cx: &mut App) -> anyhow::Result<()> {
     let host = StoreHost::boot(StoreOptions::from_env(), cx)?;
     crate::terminal_glue::install(&host, cx);
     ui::install(host.clone(), cx);
+    crate::remote::install(&host, cx);
     let quitting = host.clone();
     cx.on_app_quit(move |cx| {
         quitting.update(cx, |h, _| {
