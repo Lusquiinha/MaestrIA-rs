@@ -4,7 +4,11 @@ use gpui::{
 };
 
 use super::chat::{ChatEvent, RemoteChat};
-use super::rows::{host_row, pair_dialog, session_row};
+use std::collections::HashSet;
+
+use super::groups::Ctx;
+use super::rows::{host_row, pair_dialog};
+use super::tree;
 use super::{Remotes, open_chat};
 use crate::app::icons::Icon;
 use crate::app::theme::Mx;
@@ -14,16 +18,24 @@ use crate::sidebar::widgets::row_button;
 pub struct RemotePanel {
     remotes: Entity<Remotes>,
     chat: Option<(Entity<RemoteChat>, Subscription)>,
+    collapsed: HashSet<String>,
     _watch: Subscription,
 }
 
 impl RemotePanel {
     pub fn new(remotes: Entity<Remotes>, cx: &mut Context<Self>) -> Self {
         let watch = cx.observe(&remotes, |_, _, cx| cx.notify());
-        RemotePanel { remotes, chat: None, _watch: watch }
+        RemotePanel { remotes, chat: None, collapsed: HashSet::new(), _watch: watch }
     }
 
-    fn open(&mut self, address: String, tab: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle(&mut self, key: &str, cx: &mut Context<Self>) {
+        if !self.collapsed.remove(key) {
+            self.collapsed.insert(key.to_owned());
+        }
+        cx.notify();
+    }
+
+    pub(super) fn open(&mut self, address: String, tab: String, window: &mut Window, cx: &mut Context<Self>) {
         let remotes = self.remotes.clone();
         let chat = cx.new(|cx| RemoteChat::new(remotes, address, tab, true, window, cx));
         let sub = cx.subscribe_in(&chat, window, |this, chat, ev: &ChatEvent, _, cx| {
@@ -72,13 +84,9 @@ impl RemotePanel {
         }
         for h in &r.hosts {
             body = body.child(host_row(mx, h));
-            for s in &h.sessions {
-                let (address, tab) = (h.host.address.clone(), s.id());
-                let me = me.clone();
-                body = body.child(session_row(mx, h, s, move |window, cx| {
-                    let (address, tab) = (address.clone(), tab.clone());
-                    me.update(cx, |p, cx| p.open(address, tab, window, cx)).ok();
-                }));
+            let ctx = Ctx { mx, host: h, panel: me.clone(), collapsed: &self.collapsed };
+            for g in tree::groups(&h.sessions, &h.folders, &h.workspaces) {
+                body = body.child(ctx.group(&g));
             }
         }
         body.into_any_element()

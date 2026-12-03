@@ -85,6 +85,11 @@ impl Session {
         self.flag("needsYou")
     }
 
+    pub fn folder_root(&self) -> String {
+        let f = str_of(&self.raw, "folder");
+        if f.is_empty() { str_of(&self.raw, "cwd") } else { f }
+    }
+
     pub fn folder_name(&self) -> String {
         let f = str_of(&self.raw, "folder");
         let path = if f.is_empty() { str_of(&self.raw, "cwd") } else { f };
