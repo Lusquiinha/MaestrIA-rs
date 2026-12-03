@@ -12,6 +12,7 @@ mod perf;
 mod plugin_ui;
 mod rail;
 mod reader;
+mod remote;
 mod rfw_view;
 mod setup;
 mod sidebar;
