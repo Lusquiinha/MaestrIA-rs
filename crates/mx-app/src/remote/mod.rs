@@ -1,8 +1,10 @@
 mod chat;
 mod conn;
+mod groups;
 mod model;
 mod panel;
 mod rows;
+mod tree;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -33,6 +35,9 @@ pub struct Remote {
     pub link: Link,
     pub error: Option<String>,
     pub sessions: Vec<Session>,
+    pub folders: Vec<tree::Folder>,
+    pub workspaces: Vec<tree::Workspace>,
+    asked: Vec<String>,
     pub transcripts: HashMap<String, Transcript>,
     conn: Conn,
     _pump: Task<()>,
@@ -143,6 +148,9 @@ impl Remotes {
             link: Link::Connecting,
             error: None,
             sessions: Vec::new(),
+            folders: Vec::new(),
+            workspaces: Vec::new(),
+            asked: Vec::new(),
             transcripts: HashMap::new(),
             conn,
             _pump: pump,
@@ -185,6 +193,8 @@ impl Remotes {
         self.call(address, "state", json!({}), cx, move |r, v, cx| {
             if let Some(h) = r.find_mut(&at) {
                 h.sessions = model::sessions_of(v.get("sessions").unwrap_or(&Value::Null));
+                h.folders = tree::folders_of(v.get("folders").unwrap_or(&Value::Null));
+                h.workspaces = tree::workspaces_of(v.get("workspaces").unwrap_or(&Value::Null), &h.folders);
                 cx.notify();
             }
         });
@@ -207,7 +217,19 @@ impl Remotes {
                 h.error = Some(why);
             }
             Inbound::Event { name, data } => match name.as_str() {
-                "sessions" => h.sessions = model::sessions_of(&data),
+                "sessions" => {
+                    h.sessions = model::sessions_of(&data);
+                    let unknown: Vec<String> = h
+                        .sessions
+                        .iter()
+                        .map(model::Session::folder_root)
+                        .filter(|r| !h.folders.iter().any(|f| &f.root == r) && !h.asked.contains(r))
+                        .collect();
+                    if !unknown.is_empty() {
+                        h.asked.extend(unknown);
+                        self.refresh(address, cx);
+                    }
+                }
                 "transcript" => {
                     let tab = data.get("tabId").and_then(Value::as_str).unwrap_or_default();
                     if let Some(t) = h.transcripts.get_mut(tab) {

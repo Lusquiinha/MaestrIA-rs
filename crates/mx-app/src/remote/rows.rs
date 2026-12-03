@@ -73,7 +73,7 @@ pub(super) fn host_row(mx: &Mx, h: &Remote) -> AnyElement {
         .into_any_element()
 }
 
-pub(super) fn session_row(mx: &Mx, h: &Remote, s: &Session, on_open: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
+pub(super) fn session_row(mx: &Mx, h: &Remote, s: &Session, subtitle: String, on_open: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
     let (address, tab) = (h.host.address.clone(), s.id());
     let status = s.status();
     let done = s.flag("done");
@@ -109,7 +109,7 @@ pub(super) fn session_row(mx: &Mx, h: &Remote, s: &Session, on_open: impl Fn(&mu
                         .truncate()
                         .child(s.title()),
                 )
-                .child(div().text_size(px(12.)).text_color(mx.fg_muted).truncate().child(s.subtitle())),
+                .child(div().text_size(px(12.)).text_color(mx.fg_muted).truncate().child(subtitle)),
         )
         .when(s.needs_you(), |d| d.child(div().ml(px(8.)).child(badge(mx, 1, Some(mx.status(status))))))
         .into_any_element()
