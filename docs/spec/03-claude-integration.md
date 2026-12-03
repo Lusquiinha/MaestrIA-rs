@@ -787,7 +787,7 @@ JSON: `{source, title, path?, origin?, at ISO8601, text? (only when !onDisk, cli
 - `readable(path)` = `isMarkdownPath`.
 - `followLink(href, from?, base?)`: blank → nothing; scheme `http|https|mailto` → `openLink`, failure → sticky
   `Não consegui abrir <href>`; else path = part before `#`; resolve (`~` expand; absolute as is; else
-  `base + "/" + path`); missing → sticky `Esse link aponta pra um arquivo que não existe: <target>`; markdown →
+  `base + "/" + path`); existing directory (trailing `/` allowed) → `openLink` (file manager; on macOS a directory with an extension, a bundle, → `reveal`); missing → sticky `Esse link aponta pra um arquivo que não existe: <target>`; markdown →
   `showFile`; else `quickLook`. The reader first percent-decodes hrefs that do not start with a URI scheme
   (`^[A-Za-z][A-Za-z0-9+.-]*:`) and uses the doc file's directory as base (else tab cwd).
 

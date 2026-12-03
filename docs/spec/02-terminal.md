@@ -543,8 +543,11 @@ Hooked into the emulator's private-OSC callback (xterm forwards unknown OSC as
 2. Scheme http/https/mailto → open with system handler; failure → sticky banner
    `Não consegui abrir $href`.
 3. `path = href.split('#')[0]`; empty → nothing. `target = resolveLinkPath(path, base ?? from.cwd)`.
-4. Missing → sticky banner `Esse link aponta pra um arquivo que não existe: $target`.
-5. Markdown → open in reader pane beside the source (`showFile`). Else Quick Look
+4. Existing directory (trailing `/` allowed) → open it with the system handler
+   (`Notifier.openLink`: `xdg-open`/`open`, the file manager); on macOS a directory with an
+   extension (a bundle such as `Foo.app`) is revealed instead, so it is not launched.
+5. Missing → sticky banner `Esse link aponta pra um arquivo que não existe: $target`.
+6. Markdown → open in reader pane beside the source (`showFile`). Else Quick Look
    (`Notifier.quickLook`; on Linux, the system opener).
 
 ### 2.6 Selection, copy

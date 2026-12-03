@@ -128,6 +128,28 @@ fn an_absolute_link_ignores_the_base_folder() {
     assert_eq!(follow_link(&path, Some(&base), None), LinkAction::Read(path.clone()));
 }
 
+#[test]
+fn a_link_to_an_existing_folder_opens_it_even_with_a_trailing_slash() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("exp")).unwrap();
+    let base = dir.path().to_string_lossy().into_owned();
+    let folder = format!("{base}{MAIN_SEPARATOR}exp");
+    assert_eq!(follow_link("exp", Some(&base), None), LinkAction::OpenFolder(folder.clone()));
+    let slashed = format!("{folder}/");
+    assert_eq!(follow_link(&slashed, None, None), LinkAction::OpenFolder(slashed.clone()));
+    assert_eq!(follow_link(&slashed, None, None).problem(), None);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_link_to_a_macos_bundle_reveals_it_instead_of_launching_it() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("Tool.app")).unwrap();
+    let base = dir.path().to_string_lossy().into_owned();
+    let bundle = format!("{base}{MAIN_SEPARATOR}Tool.app");
+    assert_eq!(follow_link("Tool.app/", Some(&base), None), LinkAction::Reveal(format!("{bundle}/")));
+}
+
 #[cfg(windows)]
 #[test]
 fn a_tilde_with_a_backslash_is_the_home_folder() {

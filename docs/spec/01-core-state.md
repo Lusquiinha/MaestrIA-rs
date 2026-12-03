@@ -1276,6 +1276,8 @@ once for the matching appearance.
 - **followLink(href, from?, base?)**: blank → return; scheme http/https/mailto → open via
   system (`Notifier.openLink`), failure → banner!(`'Não consegui abrir <href>'`); else path
   = part before `#`; empty → return; `target = resolveLinkPath(path, base ?? from.cwd)`;
+  existing directory (trailing `/` allowed) → open via system (`Notifier.openLink`, the file
+  manager; on macOS a directory with an extension, a bundle, is revealed instead);
   missing → banner!(`'Esse link aponta pra um arquivo que não existe: <target>'`);
   markdown → showFile; else Quick Look (xref).
 - **openMarkdown(folder?, cwd?, feature?)**: native picker (xref) starting in

@@ -151,6 +151,8 @@ impl Store {
                 self.show_file(&target, place);
             }
             LinkAction::QuickLook(target) => self.p.notifier.quick_look(&target),
+            LinkAction::OpenFolder(target) => self.p.notifier.open_link(&target),
+            LinkAction::Reveal(target) => self.p.notifier.reveal(&target),
         }
     }
 
