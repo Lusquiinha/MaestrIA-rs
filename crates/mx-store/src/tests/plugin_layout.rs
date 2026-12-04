@@ -80,11 +80,26 @@ fn layout_set_replaces_the_current_tree_and_keeps_a_valid_focus() {
 fn layout_set_on_another_screen_leaves_the_current_one_alone() {
     let mut rig = desk();
     rig.s.create_screen("desk", "2", None, false).unwrap();
-    rig.s.plugin_layout_set(Some(Some("desk/2".into())), &json!({"axis": "row", "children": ["third", "right"]})).unwrap();
+    rig.s.move_to_screen("third", Some("desk/2".into()), false).unwrap();
+    rig.s.plugin_layout_set(Some(Some("desk/2".into())), &json!("third")).unwrap();
     assert_eq!(rig.s.order(), ["left", "right"]);
     let other = rig.s.plugin_layout_get(Some(Some("desk/2".into()))).unwrap();
-    assert_eq!(other["tree"]["children"], json!(["third", "right"]));
+    assert_eq!(other["tree"], "third");
     assert_eq!(other["focused"], "third");
+}
+
+#[test]
+fn layout_set_rejects_tabs_from_another_screen() {
+    let mut rig = desk();
+    rig.s.create_screen("desk", "2", None, false).unwrap();
+    rig.s.move_to_screen("third", Some("desk/2".into()), false).unwrap();
+    let current = rig.s.plugin_layout_get(None).unwrap();
+    let other = rig.s.plugin_layout_get(Some(Some("desk/2".into()))).unwrap();
+    let err = rig.s.plugin_layout_set(None, &json!({"axis": "row", "children": ["left", "third"]})).unwrap_err();
+    assert!(err.message.contains("third"));
+    assert!(rig.s.plugin_layout_set(Some(Some("desk/2".into())), &json!({"axis": "row", "children": ["third", "right"]})).is_err());
+    assert_eq!(rig.s.plugin_layout_get(None).unwrap(), current);
+    assert_eq!(rig.s.plugin_layout_get(Some(Some("desk/2".into()))).unwrap(), other);
 }
 
 #[test]
@@ -163,5 +178,12 @@ fn place_unplace_and_focus_move_panes() {
 fn sidebar_show_checks_the_plugin_exists() {
     let mut rig = desk();
     assert!(rig.s.plugin_sidebar_show("ghost").is_err());
-    assert!(rig.s.plugin_sidebar_show("sessions").is_ok());
+    rig.s.plugin_sidebar_show("sessions").unwrap();
+    rig.s.plugin_sidebar_show("sessions").unwrap();
+    assert!(!rig.s.prefs.sidebar_hidden);
+    assert_eq!(rig.s.shown_plugin(), None);
+    rig.s.toggle_sidebar();
+    assert!(rig.s.prefs.sidebar_hidden);
+    rig.s.plugin_sidebar_show("sessions").unwrap();
+    assert!(!rig.s.prefs.sidebar_hidden);
 }

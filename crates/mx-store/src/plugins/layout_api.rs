@@ -101,6 +101,9 @@ impl Store {
             Value::Null => None,
             raw => Some(self.tree_from_wire(raw, &mut HashSet::new())?),
         };
+        if let Some(stray) = tree.as_ref().and_then(|t| t.order().into_iter().find(|id| self.screen_of_id(id) != screen)) {
+            return Err(RpcError::invalid(format!("a aba \"{stray}\" não é dessa tela; mova-a antes com tab.moveToScreen")));
+        }
         let keep = |focus: Option<&str>| -> Option<String> {
             let tree = tree.as_ref()?;
             focus.filter(|f| tree.has(f)).map(str::to_owned).or_else(|| tree.order().into_iter().next())
@@ -184,14 +187,13 @@ impl Store {
     }
 
     pub(crate) fn plugin_sidebar_show(&mut self, view: &str) -> Result<(), RpcError> {
-        if view == "sessions" {
-            self.show_sidebar_view(None);
-            return Ok(());
-        }
-        if !self.rail_plugins().iter().any(|p| p == view) && !self.has_screen(view) {
+        let target = (view != "sessions").then_some(view);
+        if target.is_some() && !self.rail_plugins().iter().any(|p| p == view) && !self.has_screen(view) {
             return Err(RpcError::invalid(format!("o plugin \"{view}\" não tem lateral")));
         }
-        self.show_sidebar_view(Some(view));
+        if self.prefs.sidebar_hidden || self.shown_plugin().as_deref() != target {
+            self.show_sidebar_view(target);
+        }
         Ok(())
     }
 }
