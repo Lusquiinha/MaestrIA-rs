@@ -291,9 +291,12 @@ impl Store {
         for tab in members {
             let pinned = self.tab(&tab).is_some_and(|t| t.memberships.iter().any(|m| m.pinned));
             self.reseat(&tab, |ms| ms.retain(|m| m.screen != key));
-            if self.tab(&tab).is_some_and(|t| !self.rooted(t)) {
+            if let Some(own) = self.tab(&tab).filter(|t| !self.rooted(t)).map(|t| self.kept_own_screens(t)) {
                 self.release_hidden(&tab);
-                self.reseat(&tab, |ms| *ms = vec![Membership { screen: None, pinned }]);
+                self.reseat(&tab, |ms| {
+                    *ms = own;
+                    ms.push(Membership { screen: None, pinned });
+                });
                 if placed.contains(&tab) {
                     self.land_on(&None, &tab);
                 }

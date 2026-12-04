@@ -63,15 +63,25 @@ impl Store {
         let Some(t) = self.tab(tab).filter(|t| !t.memberships.is_empty() && !self.rooted(t)) else {
             return;
         };
-        let hidden: Vec<Option<String>> = t.memberships.iter().map(|m| m.screen.clone()).collect();
-        let pinned = t.memberships.iter().any(|m| m.pinned);
+        let (hidden, own): (Vec<Membership>, Vec<Membership>) =
+            t.memberships.iter().cloned().partition(|m| m.screen.as_deref().is_some_and(|id| self.is_free(id)));
+        let pinned = hidden.iter().any(|m| m.pinned);
         let home = self.home_of(t);
-        for screen in &hidden {
-            self.drop_from_screen(screen, tab);
+        for m in &hidden {
+            self.drop_from_screen(&m.screen, tab);
         }
         if let Some(t) = self.tab_mut(tab) {
-            t.memberships = vec![Membership { screen: home, pinned }];
+            t.memberships = own;
+            t.memberships.push(Membership { screen: home, pinned });
         }
+    }
+
+    pub(crate) fn kept_own_screens(&self, t: &Tab) -> Vec<Membership> {
+        t.memberships
+            .iter()
+            .filter(|m| m.screen.as_deref().is_some_and(|id| !self.is_free(id) && !self.screen_live(Some(id))))
+            .cloned()
+            .collect()
     }
 
     pub(crate) fn spell_out(&mut self, tab: &str) {
@@ -147,7 +157,7 @@ impl Store {
         }
     }
 
-    pub(crate) fn shared_here(&self, tab: &str) -> bool {
+    pub fn shared_here(&self, tab: &str) -> bool {
         self.tab(tab).is_some_and(|t| self.here(t) && self.screens_of(t).len() > 1)
     }
 
@@ -155,6 +165,7 @@ impl Store {
         let here = self.plugin.screens.current.clone();
         self.tracked(|s| {
             s.leave(tab, &here);
+            s.departed_here(tab);
             s.left_screen(tab);
         });
         self.save();

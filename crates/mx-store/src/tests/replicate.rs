@@ -353,3 +353,37 @@ fn a_saved_tree_holding_a_tab_of_another_screen_makes_it_a_member_on_load() {
     assert!(back.s.tree_of(Some("desk/2")).is_some_and(|t| t.has(&right.id)));
     assert_eq!(back.s.screens_of(right), [None, d2()]);
 }
+
+#[test]
+fn undo_after_a_move_leaves_the_tab_only_on_the_target() {
+    let mut rig = desk();
+    rig.panel("third");
+    rig.s.select("third");
+    assert!(!rig.s.is_open("right"));
+    rig.s.move_to_screen("right", d2(), false).unwrap();
+    rig.s.select("right");
+    rig.s.enter_screen(None).unwrap();
+    assert!(rig.s.undo_panes());
+    assert_eq!(on(&rig, "right"), [d2()]);
+    assert!(!rig.s.is_open("right"));
+    assert_eq!(tree(&rig, Some("desk/2")), ["right"]);
+}
+
+#[tokio::test]
+async fn a_disabled_plugin_keeps_its_own_screen_on_a_tab_selected_meanwhile() {
+    let mut rig = desk();
+    rig.shell("ssh");
+    rig.tm("ssh").owner = Some("wiboor".into());
+    rig.s.select("ssh");
+    assert_eq!(rig.s.screen(), Some("wiboor"));
+    rig.s.toggle_pin("ssh");
+    rig.s.set_plugin_enabled("wiboor", false);
+    rig.s.settle().await;
+    rig.s.select("ssh");
+    assert_eq!(rig.s.screen(), None);
+    assert!(rig.s.is_open("ssh"));
+    rig.s.set_plugin_enabled("wiboor", true);
+    rig.s.settle().await;
+    assert!(rig.s.is_on(rig.t("ssh"), Some("wiboor")));
+    assert!(rig.s.is_on(rig.t("ssh"), None));
+}

@@ -15,6 +15,7 @@ pub(crate) struct Snapshot {
     focused: Option<String>,
     hole: Option<(PaneNode, String)>,
     pins: Vec<(String, bool)>,
+    departed: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -37,6 +38,7 @@ pub(crate) struct Undo {
     open: Option<Mark>,
     depth: usize,
     gone: Option<String>,
+    departed: Vec<String>,
     gesture: Gesture,
     banner: bool,
     muted: bool,
@@ -45,7 +47,7 @@ pub(crate) struct Undo {
 impl Store {
     fn snapshot(&self) -> Snapshot {
         let pins = self.tabs.iter().map(|t| (t.id.clone(), t.pinned_on(self.screen()))).collect();
-        Snapshot { tree: self.panes.clone(), focused: self.focused.clone(), hole: self.hole.clone(), pins }
+        Snapshot { tree: self.panes.clone(), focused: self.focused.clone(), hole: self.hole.clone(), pins, departed: Vec::new() }
     }
 
     fn layout_mark(&self) -> Mark {
@@ -57,11 +59,13 @@ impl Store {
         if outer {
             self.undo.open = Some(self.layout_mark());
             self.undo.gone = None;
+            self.undo.departed.clear();
         }
         self.undo.depth += 1;
         let out = f(self);
         self.undo.depth -= 1;
-        if outer && let Some(mark) = self.undo.open.take() {
+        if outer && let Some(mut mark) = self.undo.open.take() {
+            mark.before.departed = std::mem::take(&mut self.undo.departed);
             let gone = self.undo.gone.take();
             if self.record(mark) && let Some(gone) = gone {
                 self.offer_undo(&gone);
@@ -93,6 +97,12 @@ impl Store {
     pub(crate) fn left_screen(&mut self, gone: &str) {
         if self.undo.depth > 0 {
             self.undo.gone = Some(gone.to_owned());
+        }
+    }
+
+    pub(crate) fn departed_here(&mut self, tab: &str) {
+        if self.undo.depth > 0 {
+            self.undo.departed.push(tab.to_owned());
         }
     }
 
@@ -178,15 +188,23 @@ impl Store {
             self.undo.history.insert(screen.clone(), stack);
         }
         self.undo.gesture = Gesture::Idle;
-        let Some(Snapshot { tree, focused, hole, pins }) = found else {
+        let Some(Snapshot { mut tree, mut focused, hole, pins, departed }) = found else {
             self.show_banner(NOTHING_TO_UNDO);
             return false;
         };
-        for id in layout::order(tree.as_ref()) {
-            self.join(&id, &screen);
+        for id in layout::order(tree.as_ref()).iter().filter(|id| departed.contains(id)) {
+            self.join(id, &screen);
+        }
+        for id in layout::order(tree.as_ref()).into_iter().filter(|id| !self.here_id(id)) {
+            tree = tree.and_then(|t| t.remove(&id));
+        }
+        if focused.as_ref().is_none_or(|f| !layout::order(tree.as_ref()).contains(f)) {
+            focused = layout::order(tree.as_ref()).into_iter().next();
         }
         for (id, pinned) in pins {
-            self.set_pin(&id, screen.as_deref(), pinned);
+            if !pinned || tree.as_ref().is_some_and(|t| t.has(&id)) {
+                self.set_pin(&id, screen.as_deref(), pinned);
+            }
         }
         for id in layout::order(tree.as_ref()) {
             self.wake(&id);
