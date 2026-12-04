@@ -149,37 +149,95 @@ async fn disabling_the_plugin_returns_its_tabs_to_sessions() {
     assert!(rig.s.config().screens.is_empty());
 }
 
-#[test]
-fn free_screens_survive_restart() {
-    let mut rig = Rig::new();
-    let root = plugins_dir(&rig);
-    attach(&mut rig, &root);
+fn saved_with_a_free_screen(rig: &mut Rig) -> String {
     let repo = rig.mkdir("repo");
     rig.folder(&repo, "repo");
     for name in ["left", "right", "a"] {
         rig.add_tab(name, &repo, TabKind::Claude, &repo, Some(name));
     }
-    split(&mut rig);
+    split(rig);
     rig.s.create_screen("desk", "2", Some("Dois".into()), true).unwrap();
     rig.s.enter_screen(Some("desk/2".into())).unwrap();
     rig.s.select("a");
     rig.s.move_to_screen("right", Some("desk/2".into()), false).unwrap();
-    let here = panes(&rig);
-    assert_eq!(sessions_tree(&rig), ["left"]);
-    let text = rig.s.config().to_json_string();
+    rig.s.config().to_json_string()
+}
 
+fn restarted(text: String, plugins: &str) -> Rig {
     let mut back = Rig::new();
     let state = back.s.opts.state_dir.clone();
     std::fs::create_dir_all(&state).unwrap();
     std::fs::write(state.join("config.json"), text).unwrap();
     back.s.load();
-    attach(&mut back, &root);
+    attach(&mut back, plugins);
     back.s.start_plugins();
+    back
+}
+
+#[test]
+fn free_screens_survive_restart() {
+    let mut rig = Rig::new();
+    let root = plugins_dir(&rig);
+    attach(&mut rig, &root);
+    let text = saved_with_a_free_screen(&mut rig);
+    let here = panes(&rig);
+    assert_eq!(sessions_tree(&rig), ["left"]);
+    let back = restarted(text, &root);
     assert_eq!(back.s.screen(), Some("desk/2"));
     assert_eq!(panes(&back), here);
     assert_eq!(sessions_tree(&back), ["left"]);
     let info = back.s.screens().into_iter().find(|s| s.id.as_deref() == Some("desk/2")).unwrap();
     assert_eq!((info.title.as_str(), info.scoped, info.current), ("Dois", true, true));
+}
+
+#[test]
+fn a_saved_screen_whose_plugin_is_gone_restores_into_sessions() {
+    let mut rig = Rig::new();
+    let root = plugins_dir(&rig);
+    attach(&mut rig, &root);
+    let text = saved_with_a_free_screen(&mut rig);
+    let without = rig.mkdir("other-plugins");
+    write_plugin(&without, "git", git());
+    let back = restarted(text, &without);
+    assert_eq!(back.s.screen(), None);
+    assert_eq!(back.s.tabs().len(), 3);
+    assert!(back.s.tabs().iter().all(|t| t.screen.is_none() && back.s.screen_of(t).is_none()));
+    let mut titles = panes(&back);
+    titles.sort();
+    assert_eq!(titles, ["a", "left", "right"]);
+    assert_eq!(back.s.screens().len(), 1);
+    let written = back.s.config().to_json();
+    assert!(written.get("screens").is_none() && written.get("currentScreen").is_none());
+}
+
+#[tokio::test]
+async fn uninstalling_the_plugin_returns_its_tabs_to_sessions() {
+    let mut rig = desk_with_tabs();
+    let ids = rig.ids();
+    rig.s.uninstall_plugin("desk");
+    rig.s.settle().await;
+    all_back_in_sessions(&rig, &ids);
+    assert!(rig.s.config().screens.is_empty());
+}
+
+#[test]
+fn a_released_window_leaves_the_free_screen_and_returns_home() {
+    let mut rig = desk();
+    let tarefa = open(&mut rig, "tarefa");
+    rig.s.move_to_screen(&tarefa, Some("desk/2".into()), true).unwrap();
+    assert_eq!(rig.s.screen(), Some("desk/2"));
+    rig.s.release_view(&tarefa);
+    assert_eq!(rig.s.screen(), None);
+    assert_eq!(rig.s.screen_of(rig.t(&tarefa)), None);
+    assert!(rig.s.order().contains(&tarefa));
+    rig.s.select(&tarefa);
+    assert_eq!(rig.s.screen(), None);
+    assert!(!rig.s.tree_of(Some("desk/2")).is_some_and(|t| t.has(&tarefa)));
+    rig.s.move_to_screen(&tarefa, Some("desk/2".into()), false).unwrap();
+    rig.s.return_view(&tarefa);
+    assert_eq!(rig.s.screen(), Some("wiboor"));
+    assert_eq!(rig.s.screen_of(rig.t(&tarefa)).as_deref(), Some("wiboor"));
+    assert!(!rig.s.tree_of(Some("desk/2")).is_some_and(|t| t.has(&tarefa)));
 }
 
 #[test]

@@ -379,3 +379,31 @@ async fn close_escalates_to_sigkill_when_the_process_ignores_shutdown_and_sigter
     let e = conn.request("x", None, Duration::from_secs(1)).await.unwrap_err();
     assert_eq!(e, RpcError::unavailable("o plugin não está rodando"));
 }
+
+#[tokio::test]
+async fn a_layout_event_reaches_only_running_plugins_with_layout() {
+    let tmp = tempfile::tempdir().unwrap();
+    for (id, perms) in [("com", json!(["layout"])), ("sem", json!([]))] {
+        write_plugin(
+            &tmp.path().join("plugins"),
+            id,
+            json!({"id": id, "version": "1", "main": ["./plugin.sh"], "permissions": perms,
+                "activationEvents": ["onCommand:oi"],
+                "contributes": {"commands": [{"id": "oi", "title": "dizer oi"}]}}),
+            &[("plugin.sh", SH_PLUGIN)],
+        );
+    }
+    let plugins = plugins_in(tmp.path());
+    plugins.scan();
+    plugins.set_calls(Recorder::new(Value::Null));
+    for id in ["com", "sem"] {
+        let cmd = plugins.command_by_id(&format!("{id}/oi")).unwrap();
+        plugins.invoke(&cmd, obj(json!({}))).await.unwrap();
+    }
+    let bus: &dyn mx_core::ports::PluginBus = &plugins;
+    bus.emit("screen.changed", json!({"from": null, "to": "com/2"}), &[], Some("layout"));
+    assert!(until(|| plugins.log_of("com").iter().any(|l| l.ends_with("evento"))).await);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!plugins.log_of("sem").iter().any(|l| l.ends_with("evento")));
+    plugins.stop_all().await;
+}

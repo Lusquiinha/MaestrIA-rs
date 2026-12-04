@@ -182,6 +182,7 @@ impl Store {
         self.drop_from_tree(tab);
         if let Some(t) = self.tab_mut(tab) {
             t.on_sessions = true;
+            t.screen = None;
         }
         self.enter(None);
         self.land_beside_focus(tab);
@@ -196,6 +197,7 @@ impl Store {
         self.drop_from_tree(tab);
         if let Some(t) = self.tab_mut(tab) {
             t.on_sessions = false;
+            t.screen = None;
         }
         self.enter(home);
         self.land_beside_focus(tab);
