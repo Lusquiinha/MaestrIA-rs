@@ -8,7 +8,7 @@ use crate::chord::Chord;
 pub struct PluginKeybinding {
     pub plugin_id: String,
     pub command: String,
-    pub key: Chord,
+    pub key: Option<Chord>,
     pub args: Option<Value>,
     pub title: Option<String>,
     pub index: usize,
@@ -26,8 +26,8 @@ impl PluginKeybinding {
     pub fn chord_in(&self, overrides: &Obj) -> Option<Chord> {
         match overrides.get(&self.binding_id()) {
             Some(Value::String(id)) if id.is_empty() => None,
-            Some(Value::String(id)) => Chord::parse(id).or(Some(self.key)),
-            _ => Some(self.key),
+            Some(Value::String(id)) => Chord::parse(id).or(self.key),
+            _ => self.key,
         }
     }
 }
@@ -38,21 +38,30 @@ pub fn is_binding_id(id: &str) -> bool {
 
 const SHAPE: &str = "cada atalho é {\"command\": \"…\", \"key\": \"ctrl+alt+1\"}";
 
+fn declares_key(raw_commands: Option<&Value>, command: &str) -> bool {
+    raw_commands
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .any(|c| c.get("id").and_then(Value::as_str) == Some(command) && c.get("key").is_some_and(Value::is_string))
+}
+
 pub(super) fn parse(
     raw: Option<&Value>,
+    raw_commands: Option<&Value>,
     plugin_id: &str,
     commands: &[PluginCommand],
     linux: bool,
     warnings: &mut Vec<String>,
 ) -> Result<Vec<PluginKeybinding>, ManifestError> {
     let mut out: Vec<PluginKeybinding> = Vec::new();
-    let push = |out: &mut Vec<PluginKeybinding>, command: &str, key: Chord, args: Option<Value>, title: Option<String>| {
+    let push = |out: &mut Vec<PluginKeybinding>, command: &str, key: Option<Chord>, args: Option<Value>, title: Option<String>| {
         let index = out.iter().filter(|k| k.command == command).count();
         out.push(PluginKeybinding { plugin_id: plugin_id.to_owned(), command: command.to_owned(), key, args, title, index });
     };
     for c in commands {
-        if let Some(key) = c.key {
-            push(&mut out, &c.id, key, None, None);
+        if declares_key(raw_commands, &c.id) {
+            push(&mut out, &c.id, c.key, None, None);
         }
     }
     let items = match raw {
@@ -70,14 +79,19 @@ pub(super) fn parse(
                 "o atalho \"{key}\" aponta pro comando \"{command}\", que o manifesto não declara"
             )));
         }
-        let Some(chord) = Chord::parse(key).map(|c| c.for_host(linux)) else {
-            warnings.push(format!("o atalho do comando \"{command}\" pede a tecla \"{key}\", que não dá pra ler — ficou sem"));
-            continue;
+        let chord = match Chord::parse(key).map(|c| c.for_host(linux)) {
+            None => {
+                warnings.push(format!("o atalho do comando \"{command}\" pede a tecla \"{key}\", que não dá pra ler — ficou sem"));
+                None
+            }
+            Some(chord) => match chord.rejection(linux) {
+                Some(why) => {
+                    warnings.push(format!("o atalho do comando \"{command}\" pede {}: {why} — ficou sem", chord.label(linux)));
+                    None
+                }
+                None => Some(chord),
+            },
         };
-        if let Some(why) = chord.rejection(linux) {
-            warnings.push(format!("o atalho do comando \"{command}\" pede {}: {why} — ficou sem", chord.label(linux)));
-            continue;
-        }
         let args = b.get("args").filter(|a| !a.is_null()).cloned();
         let title = b.get("title").and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
         push(&mut out, command, chord, args, title);

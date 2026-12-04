@@ -123,3 +123,18 @@ fn plugin_rows_list_each_binding_with_its_key_and_args() {
     assert!(rows[0].chords.is_empty());
     assert!(rows[0].changed);
 }
+
+#[test]
+fn a_binding_whose_key_was_refused_can_still_get_one_from_the_user() {
+    let mut r = desk(json!([
+        {"command": "goto", "key": "ctrl+alt+left", "args": {"n": 1}},
+        {"command": "goto", "key": "ctrl+alt+2", "args": {"n": 2}}
+    ]));
+    let rows = plugin_shortcut_rows(&r.s);
+    assert_eq!((rows[0].action.as_str(), rows[0].chords.len()), ("desk:goto#0", 0));
+    assert_eq!(rows[1].action, "desk:goto#1");
+    let bind = SettingsAction::Bind { action: "desk:goto#0".into(), chord: "ctrl+alt+1".into(), replacing: None };
+    assert!(apply(&mut r.s, &bind));
+    assert_eq!(hit(&r, &ctrl_alt('1')), goto(1));
+    assert_eq!(hit(&r, &ctrl_alt('2')), goto(2));
+}

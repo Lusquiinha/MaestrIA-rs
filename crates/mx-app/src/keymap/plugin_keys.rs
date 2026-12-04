@@ -123,7 +123,7 @@ fn bind(store: &mut Store, id: &str, chord_text: &str) -> bool {
     }
     let bindings = plugin_bindings(store);
     let Some((own, _)) = bindings.iter().find(|(b, _)| b.binding_id() == id) else { return false };
-    let own_default = own.key.normalized() == chord.normalized();
+    let own_default = own.key.is_some_and(|k| k.normalized() == chord.normalized());
     for (other, current) in &bindings {
         if other.binding_id() != id && current.is_some_and(|c| c.normalized() == chord.normalized()) {
             store.set_plugin_shortcut(&other.binding_id(), Some(""));

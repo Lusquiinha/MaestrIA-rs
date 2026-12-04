@@ -97,7 +97,7 @@ pub(super) fn parse(
     };
 
     let tools = super::tools::parse(c.get("tools"), plugin_id, has_main)?;
-    let keybindings = super::keybindings::parse(c.get("keybindings"), plugin_id, commands, linux, warnings)?;
+    let keybindings = super::keybindings::parse(c.get("keybindings"), c.get("commands"), plugin_id, commands, linux, warnings)?;
 
     for k in c.keys() {
         if !KNOWN.contains(&k.as_str()) {

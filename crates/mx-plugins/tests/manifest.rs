@@ -599,11 +599,11 @@ fn keybindings_carry_args_and_title_and_number_their_ids_per_command() {
     let ids: Vec<String> = m.keybindings.iter().map(|k| k.binding_id()).collect();
     assert_eq!(ids, ["x:next#0", "x:goto#0", "x:goto#1", "x:next#1"]);
     assert_eq!(m.keybindings[0].args, None);
-    assert_eq!(m.keybindings[0].key, Chord::parse("ctrl+alt+pagedown").unwrap());
+    assert_eq!(m.keybindings[0].key, Chord::parse("ctrl+alt+pagedown"));
     assert_eq!(m.keybindings[1].args, Some(json!({"n": 1})));
     assert_eq!(m.keybindings[1].full_command(), "x/goto");
     assert_eq!(m.keybindings[2].title.as_deref(), Some("Ir pro 2"));
-    assert!(m.keybindings[2].key.sup);
+    assert!(m.keybindings[2].key.unwrap().sup);
     assert_eq!(m.commands[0].key, Some(Chord::parse("ctrl+alt+pagedown").unwrap()));
     assert!(m.warnings.is_empty(), "{:?}", m.warnings);
 }
@@ -622,13 +622,15 @@ fn keybinding_to_unknown_command_is_an_error() {
 }
 
 #[test]
-fn an_unusable_keybinding_key_becomes_a_warning_and_is_left_out() {
+fn an_unusable_keybinding_key_becomes_a_warning_and_the_binding_stays_without_a_key() {
     let m = parse(bound(json!([
         {"command": "goto", "key": "ctrl+alt+left", "args": {"n": 1}},
         {"command": "goto", "key": "banana+"}
     ])))
     .unwrap();
-    assert_eq!(m.keybindings.len(), 1);
+    let goto: Vec<_> = m.keybindings.iter().filter(|k| k.command == "goto").map(|k| (k.binding_id(), k.key)).collect();
+    assert_eq!(goto, [("x:goto#0".to_owned(), None), ("x:goto#1".to_owned(), None)]);
+    assert_eq!(m.keybindings[1].args, Some(json!({"n": 1})));
     assert_eq!(
         m.warnings,
         [
@@ -648,7 +650,30 @@ fn the_desktops_manifest_parses_with_its_21_keybindings() {
     assert!(m.warnings.is_empty(), "{:?}", m.warnings);
     let send_5 = m.keybindings.iter().find(|k| k.binding_id() == "maestria.desktops:send#4").unwrap();
     assert_eq!(send_5.args, Some(json!({"n": 5})));
-    assert_eq!(send_5.key.label(true), "Ctrl+Shift+Alt+5");
+    assert_eq!(send_5.key.unwrap().label(true), "Ctrl+Shift+Alt+5");
     let last = m.keybindings.last().unwrap();
-    assert_eq!((last.command.as_str(), last.key.key, last.args.clone()), ("last", Key::Char('`'), None));
+    assert_eq!((last.command.as_str(), last.key.map(|k| k.key), last.args.clone()), ("last", Some(Key::Char('`')), None));
+}
+
+#[test]
+fn a_rejected_key_keeps_the_ids_of_the_later_bindings() {
+    let m = parse(base(json!({"main": ["node", "m.js"], "contributes": {
+        "commands": [{"id": "goto", "title": "Ir", "key": "ctrl+alt+left"}],
+        "keybindings": [
+            {"command": "goto", "key": "ctrl+shift+c", "args": {"n": 1}},
+            {"command": "goto", "key": "ctrl+alt+2", "args": {"n": 2}}
+        ]
+    }})))
+    .unwrap();
+    let ids: Vec<(String, Option<Chord>, Option<Value>)> =
+        m.keybindings.iter().map(|k| (k.binding_id(), k.key, k.args.clone())).collect();
+    assert_eq!(
+        ids,
+        [
+            ("x:goto#0".to_owned(), None, None),
+            ("x:goto#1".to_owned(), None, Some(json!({"n": 1}))),
+            ("x:goto#2".to_owned(), Chord::parse("ctrl+alt+2"), Some(json!({"n": 2}))),
+        ]
+    );
+    assert_eq!(m.warnings.len(), 2);
 }
