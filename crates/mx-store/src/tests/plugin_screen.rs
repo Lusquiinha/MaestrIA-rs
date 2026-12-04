@@ -7,13 +7,13 @@ use serde_json::{Value, json};
 
 use super::Rig;
 
-fn write_plugin(root: &str, id: &str, manifest: Value) {
+pub(super) fn write_plugin(root: &str, id: &str, manifest: Value) {
     let dir = std::path::Path::new(root).join(id);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("maestria-plugin.json"), manifest.to_string()).unwrap();
 }
 
-fn board(screen: Value) -> Value {
+pub(super) fn board(screen: Value) -> Value {
     let mut contributes = json!({"commands": [{"id": "quadro", "title": "wiboor: o quadro"}]});
     if !screen.is_null() {
         contributes["screen"] = screen;
@@ -21,7 +21,7 @@ fn board(screen: Value) -> Value {
     json!({"id": "wiboor", "name": "Wiboor", "version": "1", "icon": "terminal", "main": ["true"], "contributes": contributes})
 }
 
-fn git() -> Value {
+pub(super) fn git() -> Value {
     json!({"id": "git", "name": "git", "version": "1", "icon": "terminal",
         "contributes": {"commands": [{"id": "status", "title": "git: status", "run": "true"}]}})
 }
@@ -42,13 +42,13 @@ fn desk(screen: Value) -> Rig {
     rig
 }
 
-fn open(rig: &mut Rig, view: &str) -> String {
+pub(super) fn open(rig: &mut Rig, view: &str) -> String {
     let p = rig.s.plugins().unwrap().get("wiboor").unwrap();
     let req = ViewOpen { view_id: view.into(), title: view.into(), ..ViewOpen::default() };
     rig.s.view_open(&p, req)
 }
 
-fn panes(rig: &Rig) -> Vec<String> {
+pub(super) fn panes(rig: &Rig) -> Vec<String> {
     rig.s.order().iter().map(|id| rig.s.title_of(id)).collect()
 }
 

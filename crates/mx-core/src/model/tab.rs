@@ -87,6 +87,7 @@ pub struct Tab {
     pub pinned: bool,
     pub in_active_tray: bool,
     pub on_sessions: bool,
+    pub screen: Option<String>,
     pub hibernated: bool,
     pub rested_at: Option<Time>,
     pub unseen: bool,
@@ -134,6 +135,7 @@ impl Tab {
             pinned: false,
             in_active_tray: false,
             on_sessions: false,
+            screen: None,
             hibernated: false,
             rested_at: None,
             unseen: false,
@@ -339,6 +341,9 @@ impl Tab {
         }
         if let Some(k) = &self.hotkey {
             m.insert("hotkey".into(), json!(k));
+        }
+        if let Some(screen) = &self.screen {
+            m.insert("screen".into(), json!(screen));
         }
         if matches!(self.kind, TabKind::Shell | TabKind::Claude) && !self.exited && !self.hibernated {
             m.insert("tabId".into(), json!(self.id));

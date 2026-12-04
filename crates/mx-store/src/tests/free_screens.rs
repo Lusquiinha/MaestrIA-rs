@@ -1,0 +1,257 @@
+use mx_core::layout::DropSide;
+use mx_core::model::TabKind;
+use mx_plugins::Plugins;
+use serde_json::{Value, json};
+
+use super::Rig;
+use super::plugin_screen::{board, git, open, panes, write_plugin};
+use crate::PaneDrop;
+
+fn desk_plugin() -> Value {
+    json!({"id": "desk", "name": "Desktops", "version": "1", "icon": "terminal", "permissions": ["layout"]})
+}
+
+fn plugins_dir(rig: &Rig) -> String {
+    let root = rig.mkdir("plugins");
+    write_plugin(&root, "desk", desk_plugin());
+    write_plugin(&root, "wiboor", board(json!(true)));
+    write_plugin(&root, "git", git());
+    root
+}
+
+fn attach(rig: &mut Rig, root: &str) {
+    let data = rig.mkdir("plugin-data");
+    rig.s.attach_plugins(Plugins::with_dirs(root.into(), data.into()));
+}
+
+fn split(rig: &mut Rig) {
+    rig.s.select("left");
+    rig.s.drop_tab("right", "left", PaneDrop::Split(DropSide::Right));
+    rig.s.focus_pane("right");
+}
+
+fn desk() -> Rig {
+    let mut rig = Rig::new();
+    let root = plugins_dir(&rig);
+    attach(&mut rig, &root);
+    rig.s1();
+    rig.panel("left");
+    rig.panel("right");
+    split(&mut rig);
+    assert_eq!(rig.s.create_screen("desk", "2", None, false).unwrap(), "desk/2");
+    rig
+}
+
+fn sessions_tree(rig: &Rig) -> Vec<String> {
+    let order = rig.s.tree_of(None).map(|t| t.order()).unwrap_or_default();
+    order.iter().map(|id| rig.s.title_of(id)).collect()
+}
+
+fn desk_with_tabs() -> Rig {
+    let mut rig = desk();
+    rig.s.enter_screen(Some("desk/2".into())).unwrap();
+    rig.panel("a");
+    rig.s.select("a");
+    rig.s.move_to_screen("right", Some("desk/2".into()), false).unwrap();
+    rig
+}
+
+fn all_back_in_sessions(rig: &Rig, ids: &[String]) {
+    assert_eq!(rig.s.screen(), None);
+    assert_eq!(&rig.ids(), ids);
+    for id in ids {
+        assert_eq!(rig.s.screen_of(rig.t(id)), None, "{id}");
+    }
+    let mut order = rig.s.order();
+    order.sort();
+    assert_eq!(order, ["a", "left", "right"]);
+}
+
+#[test]
+fn free_screen_starts_empty_and_new_tabs_land_on_it() {
+    let mut rig = desk();
+    let before = rig.s.order();
+    rig.s.enter_screen(Some("desk/2".into())).unwrap();
+    assert_eq!(rig.s.screen(), Some("desk/2"));
+    assert!(rig.s.panes().is_none());
+    rig.panel("a");
+    rig.s.select("a");
+    assert_eq!(rig.s.screen_of(rig.t("a")).as_deref(), Some("desk/2"));
+    assert_eq!(rig.s.order(), ["a"]);
+    rig.s.enter_screen(None).unwrap();
+    assert_eq!(rig.s.order(), before);
+    assert!(rig.s.enter_screen(Some("desk/9".into())).is_err());
+}
+
+#[test]
+fn claude_tab_can_live_on_a_free_screen() {
+    let mut rig = desk();
+    assert_eq!(rig.t("right").kind, TabKind::Claude);
+    rig.s.move_to_screen("right", Some("desk/2".into()), false).unwrap();
+    assert_eq!(rig.s.screen(), None);
+    assert_eq!(panes(&rig), ["left"]);
+    assert_eq!(rig.s.screen_of(rig.t("right")).as_deref(), Some("desk/2"));
+    rig.s.enter_screen(Some("desk/2".into())).unwrap();
+    assert_eq!(panes(&rig), ["right"]);
+}
+
+#[test]
+fn moving_with_follow_switches_to_the_screen() {
+    let mut rig = desk();
+    rig.s.move_to_screen("right", Some("desk/2".into()), true).unwrap();
+    assert_eq!(rig.s.screen(), Some("desk/2"));
+    assert_eq!(panes(&rig), ["right"]);
+    assert_eq!(rig.s.focused_tab_id().as_deref(), Some("right"));
+    assert!(rig.s.move_to_screen("right", Some("desk/9".into()), false).is_err());
+    assert!(rig.s.move_to_screen("nada", None, false).is_err());
+}
+
+#[test]
+fn opening_another_sidebar_keeps_the_free_screen() {
+    let mut rig = desk();
+    rig.s.enter_screen(Some("desk/2".into())).unwrap();
+    rig.s.show_sidebar_view(Some("git"));
+    assert_eq!(rig.s.screen(), Some("desk/2"));
+    rig.s.show_sidebar_view(None);
+    assert_eq!(rig.s.screen(), Some("desk/2"));
+}
+
+#[test]
+fn leaving_a_plugin_screen_returns_to_the_last_free_screen() {
+    let mut rig = desk();
+    rig.s.enter_screen(Some("desk/2".into())).unwrap();
+    open(&mut rig, "quadro");
+    assert_eq!(rig.s.screen(), Some("wiboor"));
+    rig.s.show_sidebar_view(Some("git"));
+    assert_eq!(rig.s.screen(), Some("desk/2"));
+    assert_eq!(rig.s.shown_plugin().as_deref(), Some("git"));
+}
+
+#[test]
+fn deleting_a_screen_returns_its_tabs_to_sessions() {
+    let mut rig = desk_with_tabs();
+    let ids = rig.ids();
+    assert!(rig.s.delete_screen("git", "desk/2").is_err());
+    rig.s.delete_screen("desk", "desk/2").unwrap();
+    all_back_in_sessions(&rig, &ids);
+    assert!(rig.s.delete_screen("desk", "desk/2").is_err());
+    assert_eq!(rig.s.screens().len(), 2);
+}
+
+#[tokio::test]
+async fn disabling_the_plugin_returns_its_tabs_to_sessions() {
+    let mut rig = desk_with_tabs();
+    let ids = rig.ids();
+    rig.s.set_plugin_enabled("desk", false);
+    rig.s.settle().await;
+    all_back_in_sessions(&rig, &ids);
+    assert!(rig.s.screens().iter().all(|s| s.id.as_deref() != Some("desk/2")));
+    assert!(rig.s.config().screens.is_empty());
+}
+
+#[test]
+fn free_screens_survive_restart() {
+    let mut rig = Rig::new();
+    let root = plugins_dir(&rig);
+    attach(&mut rig, &root);
+    let repo = rig.mkdir("repo");
+    rig.folder(&repo, "repo");
+    for name in ["left", "right", "a"] {
+        rig.add_tab(name, &repo, TabKind::Claude, &repo, Some(name));
+    }
+    split(&mut rig);
+    rig.s.create_screen("desk", "2", Some("Dois".into()), true).unwrap();
+    rig.s.enter_screen(Some("desk/2".into())).unwrap();
+    rig.s.select("a");
+    rig.s.move_to_screen("right", Some("desk/2".into()), false).unwrap();
+    let here = panes(&rig);
+    assert_eq!(sessions_tree(&rig), ["left"]);
+    let text = rig.s.config().to_json_string();
+
+    let mut back = Rig::new();
+    let state = back.s.opts.state_dir.clone();
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(state.join("config.json"), text).unwrap();
+    back.s.load();
+    attach(&mut back, &root);
+    back.s.start_plugins();
+    assert_eq!(back.s.screen(), Some("desk/2"));
+    assert_eq!(panes(&back), here);
+    assert_eq!(sessions_tree(&back), ["left"]);
+    let info = back.s.screens().into_iter().find(|s| s.id.as_deref() == Some("desk/2")).unwrap();
+    assert_eq!((info.title.as_str(), info.scoped, info.current), ("Dois", true, true));
+}
+
+#[test]
+fn old_config_without_screens_restores() {
+    let mut rig = Rig::new();
+    let repo = rig.mkdir("repo");
+    let folder = mx_core::model::Folder::new(&repo, "repo");
+    let config = json!({
+        "folders": [folder.to_json()],
+        "layout": {"panes": [{"folderRoot": repo, "kind": "shell", "cwd": repo}], "tree": 0, "focused": 0},
+    });
+    let state = rig.s.opts.state_dir.clone();
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(state.join("config.json"), config.to_string()).unwrap();
+    assert!(rig.s.load());
+    let root = plugins_dir(&rig);
+    attach(&mut rig, &root);
+    rig.s.start_plugins();
+    assert_eq!(rig.s.screen(), None);
+    assert_eq!(rig.s.order().len(), 1);
+    assert!(rig.s.tabs().iter().all(|t| t.screen.is_none()));
+    let written = rig.s.config().to_json();
+    assert!(written.get("screens").is_none());
+    assert!(written.get("currentScreen").is_none());
+}
+
+#[tokio::test]
+async fn configure_sessions_scoped() {
+    let mut rig = desk();
+    assert!(!rig.s.screen_scoped());
+    rig.s.configure_screen("desk", None, true).unwrap();
+    assert!(rig.s.screen_scoped());
+    rig.s.enter_screen(Some("desk/2".into())).unwrap();
+    assert!(!rig.s.screen_scoped());
+    rig.s.configure_screen("desk", Some("desk/2"), true).unwrap();
+    assert!(rig.s.screen_scoped());
+    assert!(rig.s.configure_screen("git", Some("desk/2"), false).is_err());
+    rig.s.enter_screen(None).unwrap();
+    rig.s.set_plugin_enabled("desk", false);
+    rig.s.settle().await;
+    assert!(!rig.s.screen_scoped());
+}
+
+#[test]
+fn screen_events_reach_layout_plugins() {
+    let mut rig = desk();
+    rig.s.enter_screen(Some("desk/2".into())).unwrap();
+    rig.s.move_to_screen("left", Some("desk/2".into()), false).unwrap();
+    let events = rig.bus.events.lock().unwrap().clone();
+    let changed: Vec<&Value> = events.iter().filter(|(n, _)| n == "screen.changed").map(|(_, d)| d).collect();
+    assert_eq!(changed, [&json!({"from": null, "to": "desk/2"})]);
+    let moved: Vec<&Value> = events.iter().filter(|(n, _)| n == "tab.screenChanged").map(|(_, d)| d).collect();
+    assert_eq!(moved, [&json!({"tabId": "left", "from": null, "to": "desk/2"})]);
+    let gates = rig.bus.gates.lock().unwrap().clone();
+    for (name, gate) in gates.iter().filter(|(n, _)| n == "screen.changed" || n == "tab.screenChanged") {
+        assert_eq!(gate.as_deref(), Some("layout"), "{name}");
+    }
+}
+
+#[test]
+fn screens_lists_sessions_plugin_screens_and_free_screens() {
+    let mut rig = desk();
+    rig.s.move_to_screen("right", Some("desk/2".into()), false).unwrap();
+    let list = rig.s.screens();
+    let ids: Vec<Option<&str>> = list.iter().map(|s| s.id.as_deref()).collect();
+    assert_eq!(ids, [None, Some("wiboor"), Some("desk/2")]);
+    assert!(list[0].current);
+    assert_eq!(list[0].tabs, ["left"]);
+    assert_eq!(list[2].tabs, ["right"]);
+    assert_eq!(list[2].owner.as_deref(), Some("desk"));
+    assert_eq!(list[2].focused.as_deref(), Some("right"));
+    assert!(rig.s.create_screen("desk", "nome inválido", None, false).is_err());
+    assert_eq!(rig.s.create_screen("desk", "2", Some("Dois".into()), true).unwrap(), "desk/2");
+    assert_eq!(rig.s.screens().len(), 3);
+}

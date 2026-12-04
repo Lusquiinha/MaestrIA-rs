@@ -1,4 +1,5 @@
 mod commands;
+mod free_screens;
 mod host;
 mod screen;
 mod session_api;
@@ -20,6 +21,7 @@ use mx_plugins::{HostDispatcher, PluginCommand, PluginInfo, PluginListener, Plug
 use serde_json::Value;
 use tokio::sync::oneshot;
 
+pub use free_screens::ScreenInfo;
 pub use host::PluginHost;
 
 use crate::changes::Areas;

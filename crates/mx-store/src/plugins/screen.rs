@@ -2,7 +2,9 @@ use std::collections::HashMap;
 
 use mx_core::layout::PaneNode;
 use mx_core::model::Tab;
+use serde_json::json;
 
+use super::free_screens::FreeScreen;
 use crate::changes::Areas;
 use crate::store::Store;
 
@@ -12,6 +14,9 @@ type Parked = (Option<PaneNode>, Option<String>);
 pub struct Screens {
     pub(crate) current: Option<String>,
     pub(crate) parked: HashMap<Option<String>, Parked>,
+    pub(crate) free: Vec<FreeScreen>,
+    pub(crate) scoped_sessions: Option<String>,
+    pub(crate) last_free: Option<String>,
 }
 
 impl Store {
@@ -34,6 +39,9 @@ impl Store {
     }
 
     pub fn screen_of(&self, t: &Tab) -> Option<String> {
+        if let Some(id) = t.screen.as_deref().filter(|id| self.free_live(id)) {
+            return Some(id.to_owned());
+        }
         if t.on_sessions {
             return None;
         }
@@ -61,10 +69,14 @@ impl Store {
     }
 
     pub(crate) fn sessions_focus(&self) -> Option<&str> {
-        if self.screen().is_none() {
+        self.focus_of(None)
+    }
+
+    pub(crate) fn focus_of(&self, screen: Option<&str>) -> Option<&str> {
+        if screen == self.screen() {
             return self.focused.as_deref();
         }
-        self.plugin.screens.parked.get(&None).and_then(|(_, f)| f.as_deref())
+        self.plugin.screens.parked.get(&screen.map(str::to_owned)).and_then(|(_, f)| f.as_deref())
     }
 
     pub(crate) fn drop_parked(&mut self, id: &str) {
@@ -81,6 +93,7 @@ impl Store {
 
     pub(crate) fn enter_screen_of(&mut self, tab: &str) {
         if self.has_tab(tab) {
+            self.claim_for_free_screen(tab);
             let screen = self.screen_of_id(tab);
             self.enter(screen);
         }
@@ -91,31 +104,51 @@ impl Store {
             return;
         }
         let live = self.live_sidebar();
-        let current = self.plugin.screens.current.take();
+        let from = self.plugin.screens.current.take();
+        if from.as_deref().is_none_or(|id| self.is_free(id)) {
+            self.plugin.screens.last_free = from.clone();
+        }
         let here = (self.panes.take(), self.focused.take());
-        self.plugin.screens.parked.insert(current, here);
+        self.plugin.screens.parked.insert(from.clone(), here);
         let (tree, focus) = self.plugin.screens.parked.remove(&screen).unwrap_or_default();
         self.panes = tree;
         self.focused = focus;
         self.hole = None;
         self.plugin.screens.current = screen.clone();
-        if screen.is_some() {
-            self.prefs.sidebar_view = screen;
+        if let Some(own) = screen.as_deref().filter(|id| !self.is_free(id)) {
+            self.prefs.sidebar_view = Some(own.to_owned());
         } else if self.shown_plugin().is_some_and(|p| self.has_screen(&p)) {
             self.prefs.sidebar_view = None;
         }
         self.announce_sidebar(live, false);
         self.rebase_tracking();
+        self.tell_layout("screen.changed", json!({"from": from, "to": screen}));
         self.mark(Areas::PANES | Areas::SIDEBAR | Areas::PLUGINS | Areas::PREFS);
     }
 
     pub(crate) fn sync_screen(&mut self) {
-        let want = self.shown_plugin().filter(|p| self.has_screen(p));
-        if want != self.plugin.screens.current {
+        self.drop_orphan_screens();
+        let own = self.shown_plugin().filter(|p| self.has_screen(p));
+        let current = self.plugin.screens.current.clone();
+        let on_own = current.as_deref().is_some_and(|id| !self.is_free(id));
+        let want = match own {
+            Some(p) => Some(p),
+            None if on_own => self.resting_screen(),
+            None => current.clone(),
+        };
+        if want != current {
             self.enter(want);
             self.save();
         }
-        let gone: Vec<String> = self.plugin.screens.parked.keys().flatten().filter(|id| !self.has_screen(id)).cloned().collect();
+        let gone: Vec<String> = self
+            .plugin
+            .screens
+            .parked
+            .keys()
+            .flatten()
+            .filter(|id| !self.has_screen(id) && !self.is_free(id))
+            .cloned()
+            .collect();
         for id in gone {
             self.plugin.screens.parked.remove(&Some(id));
         }
@@ -182,7 +215,7 @@ impl Store {
 
     pub(crate) fn keeps_place(&self, focused: &str, arriving: &str) -> bool {
         let view = |id: &str| self.tab(id).is_some_and(Tab::is_plugin_view);
-        self.screen().is_some() && view(focused) && !view(arriving)
+        self.screen().is_some_and(|id| !self.is_free(id)) && view(focused) && !view(arriving)
     }
 
     pub(crate) fn live_sidebar(&self) -> Option<String> {

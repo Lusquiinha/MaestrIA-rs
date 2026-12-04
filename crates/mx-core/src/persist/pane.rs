@@ -50,6 +50,7 @@ pub struct PaneEntry {
     pub pinned: bool,
     pub in_active_tray: bool,
     pub hotkey: Option<String>,
+    pub screen: Option<String>,
     pub tab_id: Option<String>,
 }
 
@@ -99,6 +100,7 @@ impl PaneEntry {
             pinned: is_true(pane, "pinned"),
             in_active_tray: is_true(pane, "activeTray"),
             hotkey: owned("hotkey"),
+            screen: owned("screen"),
             tab_id: owned("tabId"),
         }
     }

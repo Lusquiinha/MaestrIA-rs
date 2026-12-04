@@ -237,3 +237,11 @@ fn only_a_live_terminal_tab_remembers_its_id_for_the_daemon() {
     assert!(c.to_json().get("tabId").is_none());
     assert!(Tab::new("r", &repo(), TabKind::Reader, "/repo", now()).to_json().get("tabId").is_none());
 }
+
+#[test]
+fn the_screen_is_saved_only_when_set() {
+    let mut t = Tab::new("t1", &repo(), TabKind::Claude, "/repo", now());
+    assert!(t.to_json().get("screen").is_none());
+    t.screen = Some("desk/2".into());
+    assert_eq!(t.to_json()["screen"], json!("desk/2"));
+}

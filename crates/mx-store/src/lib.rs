@@ -48,7 +48,7 @@ pub use msg::{StoreMsg, StoreSender, TaskDone};
 pub use notices::{Bell, NoticeEntry};
 pub use pane_undo::NOTHING_TO_UNDO;
 pub use placement::How;
-pub use plugins::{DialogAnswer, DialogAsk, Effect, PluginDialog, PluginHost, PluginUi};
+pub use plugins::{DialogAnswer, DialogAsk, Effect, PluginDialog, PluginHost, PluginUi, ScreenInfo};
 pub use ports::{Ports, StoreOptions};
 pub use prefs::Prefs;
 pub use readers::DocPlace;

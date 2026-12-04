@@ -170,7 +170,7 @@ impl Store {
             .unwrap_or_else(|| (target.to_owned(), DropSide::Right))
     }
 
-    fn split_largest(&self, tree: PaneNode, id: &str) -> PaneNode {
+    pub(crate) fn split_largest(&self, tree: PaneNode, id: &str) -> PaneNode {
         let largest = self.pane_area.and_then(|(w, h)| layout::largest(&tree, w, h, PANE_GAP));
         match largest {
             Some(r) => tree.insert(id, &r.id, trailing(r.longer_axis())),

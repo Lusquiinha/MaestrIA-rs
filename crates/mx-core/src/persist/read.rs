@@ -5,7 +5,7 @@ use crate::model::workspace::code_workspace_name;
 use crate::model::{FeatureOrHotfix, Folder, Launcher, PaneGroup, Workspace, new_workspace_id};
 use crate::persist::config::{
     Config, CursorShape, EqualizeShape, PaneOpen, DEFAULT_HIBERNATE_MINUTES, Layout, LegacySlots, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH,
-    Typography,
+    SavedScreen, Typography,
 };
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -127,6 +127,21 @@ fn layout_of(v: Option<&Value>) -> Option<Layout> {
     })
 }
 
+fn screen_of(v: &Value) -> Option<SavedScreen> {
+    let m = v.as_object()?;
+    let text = |k: &str| get_str(m, k).lenient().filter(|s| !s.is_empty()).map(str::to_owned);
+    let id = text("id")?;
+    let plugin = text("plugin")?;
+    Some(SavedScreen {
+        title: text("title").unwrap_or_else(|| id.clone()),
+        scoped: get_bool(m, "scoped").lenient() == Some(true),
+        tree: m.get("tree").filter(|t| !t.is_null()).cloned(),
+        focused: m.get("focused").and_then(Value::as_i64).unwrap_or(-1),
+        id,
+        plugin,
+    })
+}
+
 impl Config {
     pub fn from_json(j: &Obj) -> (Config, Skipped) {
         let mut skipped = Skipped::default();
@@ -204,6 +219,14 @@ impl Config {
             .and_then(Value::as_object)
             .cloned()
             .unwrap_or_default();
+        for v in list(j, "screens", &mut skipped) {
+            match screen_of(v) {
+                Some(screen) => c.screens.push(screen),
+                None => skipped.note("screen"),
+            }
+        }
+        c.current_screen = get_str(j, "currentScreen").lenient().map(str::to_owned);
+        c.scoped_sessions = get_str(j, "scopedSessions").lenient().map(str::to_owned);
         c.layout = layout_of(j.get("layout"));
         (c, skipped)
     }

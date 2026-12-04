@@ -59,7 +59,8 @@ impl Store {
         if !on {
             self.drop_plugin_windows(id);
             if self.screen() == Some(id) {
-                self.enter(None);
+                let back = self.resting_screen();
+                self.enter(back);
             }
         }
         let plugin = id.to_owned();

@@ -280,6 +280,7 @@ impl Notifier for FakeNotifier {
 pub struct FakeBus {
     pub events: Mutex<Vec<(String, Value)>>,
     pub closed: Mutex<Vec<(String, String)>>,
+    pub gates: Mutex<Vec<(String, Option<String>)>>,
 }
 
 impl FakeBus {
@@ -289,7 +290,8 @@ impl FakeBus {
 }
 
 impl PluginBus for FakeBus {
-    fn emit(&self, event: &str, data: Value, _activations: &[&str], _permission: Option<&str>) {
+    fn emit(&self, event: &str, data: Value, _activations: &[&str], permission: Option<&str>) {
+        self.gates.lock().unwrap().push((event.to_owned(), permission.map(str::to_owned)));
         self.events.lock().unwrap().push((event.to_owned(), data));
     }
 

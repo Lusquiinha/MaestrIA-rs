@@ -95,7 +95,12 @@ Group(idx of 4)} chosen_tint_of reading() last_import() matches(t) hits() has_hi
 - Sessions API (spec 06 F): `portrait_of(tab)`; `session.status` on hibernate/wake/settle, `session.renamed`
   (plugin renames only — the sidebar's `rename_tab` must call `emit_renamed`), `session.context`; the launch
   settle waits out the folder-trust prompt (2 s × 300); alerts of a tab with a portrait carry it.
-- Not yet: plugin-owned screens (`contributes.screen`) — every view lives in the sessions grid.
+- Screens: `None` = sessions, `"<plugin>"` = the plugin's own screen (`contributes.screen`), `"<plugin>/<name>"` =
+  free screen. `create_screen delete_screen configure_screen screens() -> Vec<ScreenInfo> enter_screen
+  move_to_screen screen_scoped`; `Tab.screen` pins a tab to a free screen. The current screen is its own state:
+  only plugin screens follow the sidebar, leaving one returns to the last free (or sessions) screen. Free screens,
+  their trees and the current one are saved; a disabled/uninstalled plugin's free screens hand their tabs to
+  sessions. `screen.changed` and `tab.screenChanged` go to plugins with `layout`.
 
 ## Test fakes (`testing`)
 `FakeClock`, `FakeTerms` (+`TermLog`, `give_pid`, `exit`), `FakeNotifier`, `FakeBus`, `FakeHooks`.

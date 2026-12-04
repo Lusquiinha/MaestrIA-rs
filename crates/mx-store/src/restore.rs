@@ -64,9 +64,11 @@ impl Store {
             r.load(&serde_json::Value::Object(self.prefs.plugins.clone()));
         }
         self.settle_theme();
-        if let Some(layout) = c.layout {
-            self.restore_layout(&layout);
-        }
+        self.plugin.screens.scoped_sessions = c.scoped_sessions;
+        let layout = c.layout.unwrap_or_default();
+        let restored = self.restore_panes(&layout);
+        self.restore_sessions_tree(&layout, &restored);
+        self.restore_free_screens(&c.screens, &restored, c.current_screen);
     }
 
     pub(crate) fn settle_theme(&mut self) {
@@ -84,9 +86,11 @@ impl Store {
     }
 
     pub fn restore_layout(&mut self, layout: &Layout) {
-        if layout.panes.is_empty() {
-            return;
-        }
+        let restored = self.restore_panes(layout);
+        self.restore_sessions_tree(layout, &restored);
+    }
+
+    fn restore_panes(&mut self, layout: &Layout) -> Vec<Option<String>> {
         let now = self.now();
         self.restoring = true;
         let mut restored = Vec::with_capacity(layout.panes.len());
@@ -106,6 +110,7 @@ impl Store {
                     tab.pinned = entry.pinned;
                     tab.in_active_tray = entry.in_active_tray;
                     tab.hotkey = entry.hotkey.as_deref().and_then(crate::tabs_ops::valid_hotkey);
+                    tab.screen = entry.screen.clone();
                     if known_group.is_some() {
                         tab.group_id = known_group;
                     }
@@ -114,7 +119,14 @@ impl Store {
             restored.push(id);
         }
         self.restoring = false;
-        let Some(r) = restore_tree(layout, &restored) else {
+        restored
+    }
+
+    fn restore_sessions_tree(&mut self, layout: &Layout, restored: &[Option<String>]) {
+        if layout.panes.is_empty() {
+            return;
+        }
+        let Some(r) = restore_tree(layout, restored) else {
             return;
         };
         if let TreeRestore::Replace(tree) = r.tree {

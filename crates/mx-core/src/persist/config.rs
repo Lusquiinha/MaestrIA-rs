@@ -216,6 +216,31 @@ impl Layout {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct SavedScreen {
+    pub id: String,
+    pub plugin: String,
+    pub title: String,
+    pub scoped: bool,
+    pub tree: Option<Value>,
+    pub focused: i64,
+}
+
+impl SavedScreen {
+    pub fn to_json(&self) -> Value {
+        let mut m = Obj::new();
+        m.insert("id".into(), json!(self.id));
+        m.insert("plugin".into(), json!(self.plugin));
+        m.insert("title".into(), json!(self.title));
+        flag(&mut m, "scoped", self.scoped);
+        if let Some(tree) = self.tree.as_ref().filter(|t| !t.is_null()) {
+            m.insert("tree".into(), tree.clone());
+        }
+        m.insert("focused".into(), json!(self.focused));
+        Value::Object(m)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Config {
     pub folders: Vec<Folder>,
     pub workspaces: Vec<Workspace>,
@@ -245,6 +270,9 @@ pub struct Config {
     pub focus_follows_mouse: bool,
     pub shortcuts: Obj,
     pub plugins: Obj,
+    pub screens: Vec<SavedScreen>,
+    pub current_screen: Option<String>,
+    pub scoped_sessions: Option<String>,
     pub layout: Option<Layout>,
 }
 
@@ -279,6 +307,9 @@ impl Default for Config {
             focus_follows_mouse: false,
             shortcuts: Obj::new(),
             plugins: Obj::new(),
+            screens: Vec::new(),
+            current_screen: None,
+            scoped_sessions: None,
             layout: None,
         }
     }
@@ -372,6 +403,15 @@ impl Config {
         }
         if !self.plugins.is_empty() {
             m.insert("plugins".into(), Value::Object(self.plugins.clone()));
+        }
+        if !self.screens.is_empty() {
+            m.insert("screens".into(), list(self.screens.iter().map(SavedScreen::to_json).collect()));
+        }
+        if let Some(id) = &self.current_screen {
+            m.insert("currentScreen".into(), json!(id));
+        }
+        if let Some(plugin) = &self.scoped_sessions {
+            m.insert("scopedSessions".into(), json!(plugin));
         }
         let layout = self.layout.clone().unwrap_or_default();
         m.insert("layout".into(), layout.to_json());
