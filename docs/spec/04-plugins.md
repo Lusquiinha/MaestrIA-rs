@@ -300,8 +300,8 @@ Not a sandbox; gates what the host does on request.
 |---|---|
 | `hooks` | receiving `event{type:"hook"}`; `chats.list`; `activity` field in session JSON |
 | `terminal.write` | `terminal.sendText` |
-| `sessions.create` | `session.openClaude`, `session.openShell` |
-| `sessions.close` | `session.close` on a Claude session the plugin did not open (a tab it opened with `owned` needs no permission) |
+| `sessions.create` | `session.openClaude`, `session.openShell`, `session.rename`, `session.tint`, `session.wake`; `app.run` of an app action that opens a session (`claude`, `shell`, `task`, `shell-right`, `shell-below`) |
+| `sessions.close` | `session.close` on a Claude session the plugin did not open (a tab it opened with `owned` needs no permission); `session.hibernate`; `tab.close` (§2.4.2) of a Claude tab or of a terminal the plugin does not own |
 | `notifications` | `window.notify` |
 | `layout` | every method of §2.4.1; receiving `screen.changed`, `tab.screenChanged`, `layout.changed`, `focus.changed` |
 | `terminal.read` | `terminal.read` |
@@ -455,9 +455,6 @@ Params validated by `_text(key)` are required strings (`"<key>" é obrigatório`
 `rfw.library` and `rfw.root` optional strings (non-strings → **NOTE** Dart cast error → -32603).
 `blocks` = list filtered to object items (non-list → `[]`).
 
-**NOTE (docs vs code)**: the docs table omits `session.close` permission nuance, documents
-`window.input`/`window.form` capability flags; code is authoritative above.
-
 ### 2.4.1 Screens, layout and sidebar methods (perm `layout`)
 
 All need `layout` (checked before the params). A **screen id** is `null` = sessions, `"<pluginId>"` = the plugin's own screen (`contributes.screen`), `"<pluginId>/<name>"` = a free screen. Unknown screen → -32602 `tela não encontrada: <id>`; unknown tab → `no_tab`. The tabs of a screen are those whose `screen` (§2.5) is that id; a tab is on exactly one screen.
@@ -498,16 +495,16 @@ The methods below need `app.control` (checked before the params):
 
 | method | params | result | notes / errors |
 |---|---|---|---|
-| `app.actions` | — | `[{id, label, key, ui, destructive, source}]` | app actions (`source: "app"`, ids as in `prefs.shortcuts`, `key` = the user's current chord label or `null`) followed by the commands of active plugins (`id: "<pluginId>/<commandId>"`, `source` = plugin id) |
-| `app.run` | `id`*, `args?` | `null` | plugin command (id with `/`; `args` reach `command.invoke`) or app action. Unknown → -32602 `não há ação "<id>"` / `não há comando "<id>"`; `ui` actions (settings, task, rename, find, search, markdown) → -32602 `"<id>" abre uma janela do app — plugin não roda essa ação`; `destructive` (close, close-settled, restart, restart-all) → -32001 `"<id>" fecha ou reinicia sessões — plugin não roda essa ação` |
-| `settings.app.get` | `key?` | the value, or a map of all when absent | closed list: `theme`, `font`, `fontSize`, `lineHeight`, `cursorShape`, `paneOpen`, `equalizeShape`, `focusFollowsMouse`, `statusBarTop`, `activeTray`, `hibernateMinutes`, `endSessionsOnQuit`, `autoUpdate`, `sidebarHidden`, `sidebarWidth`, `doNotDisturb`, `suggestionsToPlugin`. Unknown → -32602 `não há a configuração "<k>" — as que dá pra ler e mudar: …` |
+| `app.actions` | — | `[{id, label, key, ui, destructive, source}]` | app actions (`source: "app"`, ids as in `prefs.shortcuts`, `key` = the user's current chord label or `null`) followed by the commands of active plugins (`id: "<pluginId>/<commandId>"`, `source` = plugin id, `key` = the current chord of the command's first keybinding without `args`, user rebinding applied, or `null`) |
+| `app.run` | `id`*, `args?` | `null` | plugin command (id with `/`; `args` reach `command.invoke`) or app action. Unknown → -32602 `não há ação "<id>"` / `não há comando "<id>"`; `ui` actions (settings, task, rename, find, search, markdown) → -32602 `"<id>" abre uma janela do app — plugin não roda essa ação`; `destructive` (close, close-settled, restart, restart-all) → -32001 `"<id>" fecha ou reinicia sessões — plugin não roda essa ação`; an action that opens a session (claude, shell, shell-right, shell-below) without `sessions.create` → -32001 `o manifesto não declara a permissão "sessions.create"`; an action that ends up asking for a window → -32602 like the `ui` ones |
+| `settings.app.get` | `key?` | the value, or a map of all when absent | closed list: `theme`, `font`, `fontSize`, `lineHeight`, `cursorShape`, `paneOpen`, `equalizeShape`, `focusFollowsMouse`, `statusBarTop`, `activeTray`, `hibernateMinutes`, `endSessionsOnQuit`, `autoUpdate`, `sidebarHidden`, `sidebarWidth`, `doNotDisturb`, `suggestionsToPlugin`. Unknown → -32602 `não há a configuração "<k>" — as que dá pra ler e mudar: …`; `key` neither text nor `null` → -32602 `"key" é um texto` |
 | `settings.app.set` | `key`*, `value`* | `null` | same keys; wrong shape → `"<k>" é true ou false` / `é um número` / `"paneOpen" é replace, beside, below, auto ou mouse`; `theme` must be built-in or from a plugin |
-| `settings.plugin.get` | `plugin`*, `key?` | resolved value, or map of all | key must be declared in that plugin's manifest (`o plugin "<p>" não tem a configuração "<k>"`; unknown plugin `não há plugin "<p>"`) |
+| `settings.plugin.get` | `plugin`*, `key?` | resolved value, or map of all | key must be declared in that plugin's manifest (`o plugin "<p>" não tem a configuração "<k>"`; unknown plugin `não há plugin "<p>"`); `key` neither text nor `null` → -32602 `"key" é um texto` |
 | `settings.plugin.set` | `plugin`*, `key`*, `value?` | `null` | persists and sends `settings.changed`; `null`/absent clears. The value is not type-checked against the declaration (reads resolve it) |
-| `tab.close` | `tabId`*, `callerTabId?` | `null` | closes any tab; if `tabId` is the same tab as `callerTabId` → -32602 `não dá pra fechar a própria aba` (aliases resolved on both) |
+| `tab.close` | `tabId`*, `callerTabId?` | `null` | closes any tab; if `tabId` is the same tab as `callerTabId` → -32602 `não dá pra fechar a própria aba` (aliases resolved on both). A Claude tab or a terminal the plugin does not own also needs `sessions.close`: -32001 `fechar uma sessão do claude pede a permissão "sessions.close"` / `fechar um terminal que não é do plugin pede a permissão "sessions.close"`; readers, setup and plugin windows, and the plugin's own tabs, need only `app.control` |
 | `reader.openFile` | `path`* | `{tabId}` | `~` expanded; must be absolute (`"path" precisa ser absoluto`) and an existing file (`não há arquivo "<p>"`) |
-| `folders.add` | `path`* | `null` | must be an existing directory (`não há pasta "<p>"`) |
-| `folders.remove` | `path`* | `null` | must be a sidebar folder (`a pasta "<p>" não está na lateral`); closes its tabs, like the UI |
+| `folders.add` | `path`* | `null` | `~` expanded; must be absolute (`"path" precisa ser absoluto`) and an existing directory (`não há pasta "<p>"`); a path inside a git repository adds its main worktree, like the UI |
+| `folders.remove` | `path`* | `null` | `~` expanded; must be absolute; resolved to the git main worktree like `folders.add`, then must be a sidebar folder (`a pasta "<root>" não está na lateral`); closes its tabs, like the UI |
 
 ### 2.5 Session JSON (`sessions.list` / `sessions.focused`)
 

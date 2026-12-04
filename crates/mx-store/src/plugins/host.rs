@@ -8,7 +8,7 @@ use mx_plugins::ui::dialogs::{FormAnswer, InputRequest, PickRequest};
 use mx_plugins::ui::form::PluginForm;
 use mx_core::model::Tint;
 use mx_core::ports::TermText;
-use mx_plugins::PluginInfo;
+use mx_plugins::{Permission, PluginInfo};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
@@ -402,8 +402,9 @@ impl PluginHostApi for PluginHost {
         self.run(|s| Ok(s.plugin_app_actions()))
     }
 
-    fn app_run(&self, _: &PluginInfo, id: String, args: Option<Value>) -> HostResult<'_, ()> {
-        self.run(move |s| s.plugin_app_run(&id, args))
+    fn app_run(&self, plugin: &PluginInfo, id: String, args: Option<Value>) -> HostResult<'_, ()> {
+        let may_open = plugin.allows(Permission::SessionsCreate);
+        self.run(move |s| s.plugin_app_run(&id, args, may_open))
     }
 
     fn app_settings_get(&self, _: &PluginInfo, key: Option<String>) -> HostResult<'_, Value> {
@@ -422,8 +423,9 @@ impl PluginHostApi for PluginHost {
         self.run(move |s| s.plugin_settings_set(&target, &key, value))
     }
 
-    fn app_close_tab(&self, _: &PluginInfo, tab_id: String, caller: Option<String>) -> HostResult<'_, ()> {
-        self.run(move |s| s.plugin_close_any_tab(&tab_id, caller.as_deref()))
+    fn app_close_tab(&self, plugin: &PluginInfo, tab_id: String, caller: Option<String>) -> HostResult<'_, ()> {
+        let (p, may_close) = (plugin.id.clone(), plugin.allows(Permission::SessionsClose));
+        self.run(move |s| s.plugin_close_any_tab(&p, may_close, &tab_id, caller.as_deref()))
     }
 
     fn reader_open_file(&self, _: &PluginInfo, path: String) -> HostResult<'_, String> {
@@ -435,6 +437,6 @@ impl PluginHostApi for PluginHost {
     }
 
     fn folder_remove(&self, _: &PluginInfo, path: String) -> HostResult<'_, ()> {
-        self.run(move |s| s.plugin_remove_folder(&path))
+        self.ask(move |s, reply| s.plugin_remove_folder(&path, reply))
     }
 }

@@ -69,7 +69,7 @@ MaestrIA mínima, e um plugin que pede uma mais nova é recusado ao carregar e m
   pane_focus/focus_toward/swap_toward/place/unplace/drop_at_edge/zoom/equalize/undo/pin, sidebar_show (idempotente)/toggle, strip_set/clear.
   Tipos: `Dir`, `Edge`, `PlaceHow`, `PanePlace`, `StripEntry`, `ScreenCreate`. Ids de tela: `None` = sessões, `"<plugin>"` = tela própria, `"<plugin>/<nome>"` = tela livre.
 - Com `terminal.read`: `read_terminal(ReadTerminal { tab_id, scrollback })` → `{text, cursor, rows, cols}` (scrollback 0..10000).
-- Com `app.control` (`dispatch_app`): `app.run` lista tudo mas recusa ações `ui` e `destructive`; `tab.close {tabId, callerTabId?}` recusa a aba do próprio chamador; `AppActionJson { id, label, key, ui, destructive, source }`.
+- Com `app.control` (`dispatch_app`): `app.run` lista tudo mas recusa ações `ui` e `destructive` (e as que abrem sessão sem `sessions.create`, decidido no host); `tab.close {tabId, callerTabId?}` recusa a aba do próprio chamador, e claude/terminal alheio pede `sessions.close` (no host); `settings.*.get` recusa `key` que não seja texto; `ScreenCreate.scoped` é `Option<bool>` (ausente = não muda); `AppActionJson { id, label, key, ui, destructive, source }`.
 - Eventos novos (`PluginBus::emit`): `session.context`, `session.renamed` (`onSession`); `screen.changed`, `tab.screenChanged`, `layout.changed`, `focus.changed` (só plugins já rodando com `layout`).
   `SessionJson` ganha `screen`. `CAPABILITIES` ganha `screens`, `layout`, `terminalRead`, `appControl`, `keybindings`, `strip` (todas `landed`).
 - `rpc::keys::{parse_keys, bad_keys, MAX_KEYS}` (nomes ↔ `mx_core::ports::TermKey`);

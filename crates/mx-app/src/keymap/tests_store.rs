@@ -243,6 +243,7 @@ fn plugins_see_every_action_with_dialogs_and_closers_marked() {
     };
     assert_eq!(marked(|a| a.ui), ["task", "rename", "find", "search", "markdown", "settings"]);
     assert_eq!(marked(|a| a.destructive), ["close", "close-settled", "restart", "restart-all"]);
+    assert_eq!(marked(|a| a.opens_sessions), ["claude", "shell", "task", "shell-right", "shell-below"]);
     let sidebar = listed.iter().find(|a| a.id == "sidebar").unwrap();
     assert_eq!(sidebar.key, keymap_of(&r.s).first_label(Action::Sidebar));
     assert_eq!(sidebar.label, Action::Sidebar.label());
@@ -259,4 +260,14 @@ fn plugins_run_plain_actions_but_not_dialogs_or_closers() {
     assert!(KeymapActions.run(&mut r.s, "rename").is_err());
     assert!(KeymapActions.run(&mut r.s, "voar").is_err());
     assert!(r.s.tab(&id).is_some());
+}
+
+#[test]
+fn a_dialog_an_action_asks_for_is_an_error_for_plugins() {
+    use super::app_actions::plugin_outcome;
+    assert_eq!(plugin_outcome("sidebar", None), Ok(()));
+    assert_eq!(
+        plugin_outcome("settings", Some(UiRequest::Settings)),
+        Err("\"settings\" abre uma janela do app — plugin não roda essa ação".to_owned())
+    );
 }

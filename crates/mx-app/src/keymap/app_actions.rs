@@ -1,7 +1,7 @@
 use mx_store::{AppActionInfo, AppActions, Store};
 
 use super::action::Action;
-use super::dispatch::{keymap_of, run_action};
+use super::dispatch::{UiRequest, keymap_of, run_action};
 
 pub struct KeymapActions;
 
@@ -16,6 +16,7 @@ impl AppActions for KeymapActions {
                 key: map.first_label(a),
                 ui: a.opens_ui(),
                 destructive: a.closes_sessions(),
+                opens_sessions: a.opens_sessions(),
             })
             .collect()
     }
@@ -25,7 +26,13 @@ impl AppActions for KeymapActions {
         if a.opens_ui() || a.closes_sessions() {
             return Err(format!("\"{id}\" não roda por plugin"));
         }
-        run_action(store, a);
-        Ok(())
+        plugin_outcome(id, run_action(store, a))
+    }
+}
+
+pub(super) fn plugin_outcome(id: &str, asked: Option<UiRequest>) -> Result<(), String> {
+    match asked {
+        None => Ok(()),
+        Some(_) => Err(format!("\"{id}\" abre uma janela do app — plugin não roda essa ação")),
     }
 }

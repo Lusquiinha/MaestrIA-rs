@@ -192,6 +192,10 @@ impl Action {
         )
     }
 
+    pub fn opens_sessions(self) -> bool {
+        matches!(self, Action::Claude | Action::Shell | Action::Task | Action::ShellRight | Action::ShellBelow)
+    }
+
     pub fn closes_sessions(self) -> bool {
         matches!(self, Action::Close | Action::CloseSettled | Action::Restart | Action::RestartAll)
     }

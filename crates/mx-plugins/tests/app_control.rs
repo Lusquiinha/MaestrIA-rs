@@ -151,3 +151,12 @@ async fn reader_open_file_returns_the_tab_and_folders_pass_the_path() {
     let (_, host) = run("folders.remove", json!({"path": "/repo"})).await;
     assert_eq!(host.calls(), ["folders.remove /repo"]);
 }
+
+#[tokio::test]
+async fn settings_app_get_refuses_a_key_that_is_not_text() {
+    let (out, host) = run("settings.app.get", json!({"key": 3})).await;
+    assert_eq!(out, Err(RpcError::invalid("\"key\" é um texto")));
+    assert!(host.calls().is_empty());
+    let (_, host) = run("settings.app.get", json!({"key": null})).await;
+    assert_eq!(host.calls(), ["settings.app.get None"]);
+}
