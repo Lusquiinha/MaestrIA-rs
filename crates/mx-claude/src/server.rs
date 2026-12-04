@@ -161,11 +161,13 @@ impl HookServer {
     }
 
     pub fn settings_for(&self, tab_id: &str, cwd: Option<&str>, home: Option<&str>) -> String {
-        let extra: Vec<String> = self
-            .plugin_tools()
+        let tools = self.plugin_tools();
+        let asking = tools.asking();
+        let extra: Vec<String> = tools
             .list()
             .iter()
             .filter_map(|t| t.get("name").and_then(Value::as_str).map(str::to_owned))
+            .filter(|name| !asking.contains(name))
             .collect();
         let json = settings_with_tools(self.port, &self.status_line_file(), tab_id, cwd, home, &extra);
         self.windows_arg(tab_id, "settings", json)

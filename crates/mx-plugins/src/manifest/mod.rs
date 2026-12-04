@@ -198,14 +198,38 @@ impl PluginManifest {
     }
 }
 
+pub fn platform_key() -> String {
+    let os = match std::env::consts::OS {
+        "macos" => "darwin",
+        other => other,
+    };
+    let arch = match std::env::consts::ARCH {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    };
+    format!("{os}-{arch}")
+}
+
 fn parse_main(raw: Option<&Value>) -> Result<Option<Vec<String>>, ManifestError> {
+    const SHAPE: &str = "\"main\" é uma lista: [\"node\", \"main.js\"]";
+    fn command(list: &[Value]) -> Option<Vec<String>> {
+        (!list.is_empty() && list.iter().all(Value::is_string))
+            .then(|| list.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+    }
     match raw {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(cmd)) if !cmd.trim().is_empty() => Ok(Some(vec![cmd.trim().to_owned()])),
-        Some(Value::Array(list)) if !list.is_empty() && list.iter().all(Value::is_string) => {
-            Ok(Some(list.iter().filter_map(Value::as_str).map(str::to_owned).collect()))
+        Some(Value::Array(list)) => command(list).map(Some).ok_or_else(|| ManifestError::new(SHAPE)),
+        Some(Value::Object(by_platform)) => {
+            let chosen = by_platform.get(&platform_key()).or_else(|| by_platform.get("default"));
+            match chosen {
+                None => Err(ManifestError::new("o plugin não tem binário para este sistema")),
+                Some(Value::Array(list)) => command(list).map(Some).ok_or_else(|| ManifestError::new(SHAPE)),
+                Some(_) => Err(ManifestError::new(SHAPE)),
+            }
         }
-        _ => Err(ManifestError::new("\"main\" é uma lista: [\"node\", \"main.js\"]")),
+        _ => Err(ManifestError::new(SHAPE)),
     }
 }
 

@@ -2,6 +2,7 @@ mod common;
 
 use common::{base, fixtures, obj};
 use mx_plugins::chord::{Chord, Key, KeyPress};
+use mx_plugins::manifest::platform_key;
 use mx_plugins::{CommandTarget, Permission, PluginManifest, SettingType};
 use serde_json::{Value, json};
 
@@ -33,7 +34,7 @@ fn bad_manifests_are_refused_with_the_verbatim_message() {
     );
     assert_eq!(
         error_of(base(json!({"permissions": ["root"]}))),
-        "permissão desconhecida: \"root\" — as que existem são hooks, terminal.write, sessions.create, sessions.close, notifications"
+        "permissão desconhecida: \"root\" — as que existem são hooks, terminal.write, sessions.create, sessions.close, notifications, layout, terminal.read, app.control"
     );
     assert_eq!(
         error_of(base(json!({"maestria": 99}))),
@@ -370,7 +371,10 @@ fn the_sessions_close_permission_is_known_and_labelled() {
     assert!(m.allows(Permission::SessionsClose));
     assert_eq!(Permission::SessionsClose.label(), "encerrar sessões do Claude quando você pedir");
     let ids: Vec<&str> = Permission::ALL.iter().map(|p| p.id()).collect();
-    assert_eq!(ids, ["hooks", "terminal.write", "sessions.create", "sessions.close", "notifications"]);
+    assert_eq!(
+        ids,
+        ["hooks", "terminal.write", "sessions.create", "sessions.close", "notifications", "layout", "terminal.read", "app.control"]
+    );
 }
 
 #[test]
@@ -502,4 +506,53 @@ fn the_maestria_tools_cannot_be_redeclared() {
             format!("\"{reserved}\" é uma ferramenta da MaestrIA — escolha outro nome")
         );
     }
+}
+
+#[test]
+fn main_object_picks_the_platform() {
+    let key = platform_key();
+    let mut main = serde_json::Map::new();
+    main.insert(key, json!(["bin/x"]));
+    main.insert("default".into(), json!(["node", "main.js"]));
+    let m = parse(base(json!({"main": main}))).unwrap();
+    assert_eq!(m.main, Some(vec!["bin/x".to_owned()]));
+
+    let m = parse(base(json!({"main": {"default": ["node", "main.js"]}}))).unwrap();
+    assert_eq!(m.main, Some(vec!["node".to_owned(), "main.js".to_owned()]));
+
+    assert_eq!(
+        error_of(base(json!({"main": {"nowhere-x64": ["bin/x"]}}))),
+        "o plugin não tem binário para este sistema"
+    );
+}
+
+#[test]
+fn platform_key_is_os_dash_arch() {
+    let key = platform_key();
+    let (os, arch) = key.split_once('-').unwrap();
+    assert!(["linux", "darwin", "windows"].contains(&os));
+    assert!(["x64", "arm64"].contains(&arch));
+}
+
+#[test]
+fn main_list_still_works() {
+    let m = parse(base(json!({"main": ["node", "main.js"]}))).unwrap();
+    assert_eq!(m.main, Some(vec!["node".to_owned(), "main.js".to_owned()]));
+}
+
+#[test]
+fn tool_ask_flag() {
+    let mut asking = tool("design_open");
+    asking["ask"] = json!(true);
+    let m = parse(design(json!([asking, tool("design_shot")]))).unwrap();
+    assert!(m.tools[0].ask);
+    assert!(!m.tools[1].ask);
+}
+
+#[test]
+fn new_permissions_parse() {
+    let m = parse(base(json!({"permissions": ["layout", "terminal.read", "app.control"]}))).unwrap();
+    assert!(m.allows(Permission::Layout));
+    assert!(m.allows(Permission::TerminalRead));
+    assert!(m.allows(Permission::AppControl));
 }

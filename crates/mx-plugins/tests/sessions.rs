@@ -182,10 +182,11 @@ fn the_capability_list_is_the_2_7_one_plus_picture_zoom_focus_zoom_pan_key_liste
         [
             "rfw", "floats", "input", "form", "modal", "editor", "sprites", "zoom", "textInput", "openInBackground",
             "markdown", "pasteImage", "keys", "arrows", "wake", "hibernate", "portrait", "closeSessions", "modalFrom",
-            "selectable", "rename", "picture", "zoomFocus", "zoomPan", "keyListener", "tint"
+            "selectable", "rename", "picture", "zoomFocus", "zoomPan", "keyListener", "tint", "screens", "layout", "terminalRead", "appControl", "keybindings", "strip"
         ]
     );
-    assert!(mx_plugins::CAPABILITIES.iter().all(|c| c.2));
+    assert!(mx_plugins::CAPABILITIES[..26].iter().all(|c| c.2));
+    assert!(mx_plugins::CAPABILITIES[26..].iter().all(|c| !c.2));
 }
 
 #[tokio::test]

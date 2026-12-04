@@ -378,3 +378,33 @@ async fn the_server_offers_the_plugin_tools_and_allows_them_in_the_settings() {
         json!(["mcp__maestria__suggest_task", "mcp__maestria__dismiss_task", "mcp__maestria__design_open"])
     );
 }
+
+struct Asking;
+
+impl PluginTools for Asking {
+    fn list(&self) -> Vec<Value> {
+        ["design_open", "design_wipe"]
+            .map(|name| json!({"name": name, "description": "", "inputSchema": {"type": "object"}}))
+            .to_vec()
+    }
+
+    fn asking(&self) -> Vec<String> {
+        vec!["design_wipe".into()]
+    }
+
+    fn call(&self, _: String, _: String, _: Value) -> BoxFuture<'_, Option<Value>> {
+        Box::pin(async { None })
+    }
+}
+
+#[tokio::test]
+async fn a_tool_that_asks_is_not_pre_allowed() {
+    let state = tempfile::tempdir().unwrap();
+    let (server, _rx) = start(state.path()).await;
+    server.set_plugin_tools(Arc::new(Asking));
+    let settings: Value = serde_json::from_str(&launch_json(server.settings_for("tab1", None, None))).unwrap();
+    assert_eq!(
+        settings["permissions"]["allow"],
+        json!(["mcp__maestria__suggest_task", "mcp__maestria__dismiss_task", "mcp__maestria__design_open"])
+    );
+}

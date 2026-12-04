@@ -12,6 +12,7 @@ pub struct PluginTool {
     pub name: String,
     pub description: String,
     pub input_schema: Value,
+    pub ask: bool,
 }
 
 static TOOL_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{0,47}$").unwrap());
@@ -62,7 +63,8 @@ pub(super) fn parse(raw: Option<&Value>, plugin_id: &str, has_main: bool) -> Res
             }
         };
         let description = m.get("description").and_then(Value::as_str).unwrap_or("").trim().to_owned();
-        tools.push(PluginTool { name, description, input_schema });
+        let ask = m.get("ask").and_then(Value::as_bool).unwrap_or(false);
+        tools.push(PluginTool { name, description, input_schema, ask });
     }
     Ok(tools)
 }
