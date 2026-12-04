@@ -303,7 +303,7 @@ Not a sandbox; gates what the host does on request.
 | `sessions.create` | `session.openClaude`, `session.openShell`, `session.rename`, `session.tint`, `session.wake`; `app.run` of an app action that opens a session (`claude`, `shell`, `task`, `shell-right`, `shell-below`) |
 | `sessions.close` | `session.close` on a Claude session the plugin did not open (a tab it opened with `owned` needs no permission); `session.hibernate`; `tab.close` (§2.4.2) of a Claude tab or of a terminal the plugin does not own |
 | `notifications` | `window.notify` |
-| `layout` | every method of §2.4.1; receiving `screen.changed`, `tab.screenChanged`, `layout.changed`, `focus.changed` |
+| `layout` | every method of §2.4.1; receiving `screen.changed`, `tab.screenChanged`, `tab.screensChanged`, `layout.changed`, `focus.changed` |
 | `terminal.read` | `terminal.read` |
 | `app.control` | every method of §2.4.2 |
 
@@ -366,7 +366,7 @@ Before `onCall` is wired: `a janela ainda não está pronta` (-32002).
   "sprites": 1, "zoom": 1, "textInput": 1, "openInBackground": 1, "markdown": 1, "pasteImage": 1, "keys": 1,
   "arrows": 1, "wake": 1, "hibernate": 1, "portrait": 1, "closeSessions": 1, "modalFrom": 1, "selectable": 1,
   "rename": 1, "picture": 1, "zoomFocus": 1, "zoomPan": 1, "keyListener": 1, "tint": 1,
-  "screens": 1, "layout": 1, "terminalRead": 1, "appControl": 1, "keybindings": 1, "strip": 1,
+  "screens": 1, "layout": 1, "terminalRead": 1, "appControl": 1, "keybindings": 1, "strip": 1, "replicate": 1,
   "pluginId": "<id>", "pluginDir": "<dir>", "dataDir": "~/.maestria/plugin-data/<id> (absolute)",
   "permissions": ["hooks", ...], "settings": { ... resolved ... }
 }
@@ -377,7 +377,7 @@ Capability flags come from `CAPABILITIES` (`mx-plugins/src/registry/lifecycle.rs
 `zoomPan: 1` (Rust port only) means `maestria.ZoomView` accepts `panButtons` (§3.4 C.3).
 `keyListener: 1` (Rust port only) means the `maestria.KeyListener` widget (§3.4 C.3) is available.
 `tint: 1` (Rust port only) means `session.tint` exists and the session JSON carries `tint` (§2.5).
-`screens: 1` means `screen.*`, `tab.moveToScreen` and the `screen` field of the session JSON (§2.4.1, §2.5); `layout: 1` the `layout.*`/`pane.*`/`sidebar.show|toggle` methods and the layout events; `terminalRead: 1` means `terminal.read`; `appControl: 1` the `app.control` methods (§2.4.2); `keybindings: 1` means `contributes.keybindings`, `command.invoke.args` and the `super` modifier; `strip: 1` means `sidebar.strip.set|clear`. A plugin should feature-detect on these flags: an older Maestria omits them.
+`screens: 1` means `screen.*`, `tab.moveToScreen` and the `screen` field of the session JSON (§2.4.1, §2.5); `layout: 1` the `layout.*`/`pane.*`/`sidebar.show|toggle` methods and the layout events; `terminalRead: 1` means `terminal.read`; `appControl: 1` the `app.control` methods (§2.4.2); `keybindings: 1` means `contributes.keybindings`, `command.invoke.args` and the `super` modifier; `strip: 1` means `sidebar.strip.set|clear`; `replicate: 1` means a tab can be on several screens: `tab.addToScreen`, `tab.removeFromScreen`, the `screens` field of the session JSON and the `tab.screensChanged` event. A plugin should feature-detect on these flags: an older Maestria omits them.
 The result is ignored (any value). Errors → crash `o initialize falhou: <message>`.
 Timeout message: `"initialize" ficou sem resposta por 10s` (generic: `"<method>" ficou sem resposta por <n>s`, code -32002).
 
@@ -457,18 +457,20 @@ Params validated by `_text(key)` are required strings (`"<key>" é obrigatório`
 
 ### 2.4.1 Screens, layout and sidebar methods (perm `layout`)
 
-All need `layout` (checked before the params). A **screen id** is `null` = sessions, `"<pluginId>"` = the plugin's own screen (`contributes.screen`), `"<pluginId>/<name>"` = a free screen. Unknown screen → -32602 `tela não encontrada: <id>`; unknown tab → `no_tab`. The tabs of a screen are those whose `screen` (§2.5) is that id; a tab is on exactly one screen.
+All need `layout` (checked before the params). A **screen id** is `null` = sessions, `"<pluginId>"` = the plugin's own screen (`contributes.screen`), `"<pluginId>/<name>"` = a free screen. Unknown screen → -32602 `tela não encontrada: <id>`; unknown tab → `no_tab`. A tab is on one or more screens (`screens`, §2.5; the first is its primary, `screen`) and sits at most once in each screen's tree; only the current screen is drawn, so a terminal never shows twice at once. A new tab lands on the current screen only. Selecting a tab (sidebar, search, `session.focus`, `pane.place`) stays on the current screen when the tab is on it, otherwise enters its primary screen. Closing a pane (the Close action, the pane header's close button or menu) of a tab on several screens only takes it off the current screen and the process keeps running; on a single screen it closes as before. Closing from the sidebar, `tab.close` or `session.close` ends the tab on every screen. Pins and zoom belong to one screen's tree; `pane.undo` that brings back a tab taken off the current screen puts it back on that screen.
 
 | method | params | result | notes / errors |
 |---|---|---|---|
-| `screen.create` | `name`*, `title?`, `scoped?` | `{id}` (`"<pluginId>/<name>"`) | name matches `^[A-Za-z0-9._-]{1,32}$`; creating again updates `title` and `scoped`, each only when given. New tabs opened while a free screen is current land on it. Free screens persist in `config.json` (`screens`, `currentScreen`). While the plugin is installed but inactive (disabled, manifest error, no `main` for this system) its free screens are hidden: the app leaves them, their tabs count as sessions (`screen` kept) and come back with the plugin; a hidden tab opened or laid out on sessions in the meantime stays there. Uninstalling the plugin drops its free screens (tabs go to sessions, nothing closes) |
-| `screen.delete` | `id`* | `null` | only the plugin's own free screens; its tabs return to sessions; if current, the app enters sessions first |
+| `screen.create` | `name`*, `title?`, `scoped?` | `{id}` (`"<pluginId>/<name>"`) | name matches `^[A-Za-z0-9._-]{1,32}$`; creating again updates `title` and `scoped`, each only when given. New tabs opened while a free screen is current land on it. Free screens persist in `config.json` (`screens`, `currentScreen`). While the plugin is installed but inactive (disabled, manifest error, no `main` for this system) its free screens are hidden: the app leaves them, a tab loses those memberships while hidden (a tab on no other screen counts as sessions), keeps them and gets them back with the plugin; a tab with no other screen opened or laid out on sessions in the meantime stays there and drops the hidden ones. Uninstalling the plugin drops its free screens (tabs go to sessions, nothing closes) |
+| `screen.delete` | `id`* | `null` | only the plugin's own free screens; its tabs lose that screen, and those on no other screen return to sessions; if current, the app enters sessions first |
 | `screen.configure` | `id` (string or `null`)*, `scoped?` | `null` | `null` = sessions; only sessions or the plugin's own free screens. `scoped: true` makes the sessions sidebar show only the tabs of the current screen. Sessions scoping belongs to the plugin that set it while that plugin is active: another plugin's `scoped: true` → -32602 `a tela de sessões já é do plugin <id>`, its `scoped: false` changes nothing |
-| `screen.list` | — | `[{id, title, owner, current, scoped, tabs:[tabId], focused}]` | sessions first (`id: null`, title `Sessões`), then plugin own screens of active plugins, then free screens; `tabs` in tree order first; `focused` = tab id or `null` |
+| `screen.list` | — | `[{id, title, owner, current, scoped, tabs:[tabId], focused}]` | sessions first (`id: null`, title `Sessões`), then plugin own screens of active plugins, then free screens; `tabs` in tree order first, a tab on several screens is listed on each; `focused` = tab id or `null` |
 | `screen.enter` | `id` (string or `null`)* | `null` | an own screen with an empty tree opens its home command |
-| `tab.moveToScreen` | `tabId`*, `screen` (string or `null`)*, `follow?` | `null` | target must be sessions or a live free screen; the tab leaves its tree and is placed on the target; `follow: true` also switches to it. Emits `tab.screenChanged` |
+| `tab.moveToScreen` | `tabId`*, `screen` (string or `null`)*, `follow?` | `null` | target must be sessions or a live free screen; the tab leaves the current screen (its primary when it is not on the current one) and is placed on the target, its other screens untouched; `follow: true` also switches to it. Emits `tab.screenChanged` and `tab.screensChanged` |
+| `tab.addToScreen` | `tabId`*, `screen` (string or `null`)* | `null` | target must be sessions or a live free screen; the tab joins it and is placed on it like `tab.moveToScreen` places, keeping its other screens. Idempotent. Emits `tab.screensChanged` |
+| `tab.removeFromScreen` | `tabId`*, `screen` (string or `null`)* | `null` | takes the tab off that screen (and its tree), keeping the others; a screen the tab is not on changes nothing. The last screen → -32602 `é a única tela da aba; para fechar use tab.close`. Emits `tab.screensChanged` |
 | `layout.get` | `screen?` | `{tree, focused, zoomed}` | `screen` absent = current, `null` = sessions. `tree`: `null` or a node; a leaf is a **tab id string**, a split is `{axis: "row"\|"column", weights: [number], children: [node]}`. `zoomed` only for the current screen |
-| `layout.set` | `tree`*, `screen?` | `null` | `tree` same shape (`null` empties). `weights` optional (default equal), normalised to sum 1; one-child splits collapse. Errors -32602: bad shape `"tree" é um id de aba ou { axis: row\|column, weights?, children }`; duplicate tab; tab from another screen (`a aba "<id>" não é dessa tela; mova-a antes com tab.moveToScreen`) — checked before anything changes |
+| `layout.set` | `tree`*, `screen?` | `null` | `tree` same shape (`null` empties). `weights` optional (default equal), normalised to sum 1; one-child splits collapse. Errors -32602: bad shape `"tree" é um id de aba ou { axis: row\|column, weights?, children }`; duplicate tab; tab not on that screen (`a aba "<id>" não é dessa tela; mova-a antes com tab.moveToScreen`) — checked before anything changes |
 | `pane.focus` | `tabId`* | `null` | |
 | `pane.focusToward` | `dir`* (`left\|right\|up\|down`) | `null` | |
 | `pane.swapToward` | `dir`* | `null` | |
@@ -477,7 +479,7 @@ All need `layout` (checked before the params). A **screen id** is `null` = sessi
 | `pane.dropAtEdge` | `tabId`*, `edge`* (`left\|right\|top\|bottom`) | `null` | |
 | `pane.zoom` | `tabId?` | `null` | toggle; no `tabId` = focused pane |
 | `pane.equalize` / `pane.undo` | — | `null` | |
-| `pane.pin` | `tabId`* | `null` | toggle |
+| `pane.pin` | `tabId`* | `null` | toggle, on the current screen only |
 | `sidebar.show` | `view`* | `null` | idempotent: acts only when the sidebar is hidden or on another view |
 | `sidebar.toggle` | — | `null` | |
 | `sidebar.strip.set` | `items`* `[{id, label, active?, badge?, tooltip?}]` | `null` | a row of pills between the sidebar header and the list; `badge` is `waiting` or `working`; error `a faixa da lateral já é do plugin <id>` while another active plugin holds it |
@@ -518,12 +520,12 @@ The methods below need `app.control` (checked before the params):
   "featureOrHotfixKind": "feature|hotfix|null", "workspaces": ["..."], "launcher": "<name|null>",
   "context": {"percent": int, "tokens": int, "window": int}|null,
   "owner": "<pluginId|null>", "embedded": bool,
-  "screen": "<screen id>"|null,
+  "screen": "<screen id>"|null, "screens": ["<screen id>"|null],
   "tag": "<only when owner == caller>",
   "activity": { "prompts": int, "tools": int, "touched": [path], "lastPrompt": str|null, "lastMessage": str|null }
 }
 ```
-`screen` is the screen the tab belongs to (`null` = sessions, `"<pluginId>"` = a plugin's own screen, `"<pluginId>/<name>"` = a free screen). `context` is the Claude context-window usage (`null` when unknown). `activity` only when the caller has `hooks`. `backgroundCommands`: the tab's claude still has a Bash tool command alive (a `run_in_background` one when it is at rest). `needsYou = !done && status ∈ {waitingInput, waitingAnswer, waitingPermission}`.
+`screens` lists every screen the tab is on, primary first, and `screen` is that primary (`null` = sessions, `"<pluginId>"` = a plugin's own screen, `"<pluginId>/<name>"` = a free screen). `context` is the Claude context-window usage (`null` when unknown). `activity` only when the caller has `hooks`. `backgroundCommands`: the tab's claude still has a Bash tool command alive (a `run_in_background` one when it is at rest). `needsYou = !done && status ∈ {waitingInput, waitingAnswer, waitingPermission}`.
 ClaudeStatus names/labels: `unknown` `—`, `starting` `Abrindo`, `ready` `Pronto`, `working` `Pensando`,
 `tool` `Rodando`, `waitingInput` `Esperando você`, `waitingAnswer` `Pergunta`,
 `waitingPermission` `Permissão`, `idle` `Ocioso`, `ended` `Encerrada`.
@@ -541,7 +543,8 @@ Non-claude tabs (reader/setup/plugin) report `unknown`.
 | `session.context` | `tabId`, `context` (`{percent, tokens, window}` or `null`; only when it changed) | `onSession` | — |
 | `session.renamed` | `tabId`, `title` (non-passive tabs) | `onSession` | — |
 | `screen.changed` | `from`, `to` (screen ids, `null` = sessions) | none: only plugins already running | layout |
-| `tab.screenChanged` | `tabId`, `from`, `to` (`null` = sessions); sent by `tab.moveToScreen` (when the screen really changes) and when a free screen is deleted | none | layout |
+| `tab.screenChanged` | `tabId`, `from`, `to` (`null` = sessions); sent by a move (`tab.moveToScreen`, a plugin window sent to sessions or back) when the screen really changes and when a deleted free screen sends a tab back to sessions | none | layout |
+| `tab.screensChanged` | `tabId`, `screens` (every screen the tab is now on, primary first); whenever they change: add, remove, move, closing a pane of a tab on several screens, a new tab landing on a free screen, a deleted screen | none | layout |
 | `layout.changed` | `screen` (id of a screen whose tree changed, `null` = sessions); once per changed screen per UI action or message, including parked screens (`layout.set`, `tab.moveToScreen`), also after `screen.changed` | none | layout |
 | `focus.changed` | `tabId` (`null` when focus clears), `screen`; only when the focused tab differs from the last announced | none | layout |
 | `sidebar.shown` | — | n/a: sent via `tell` only if up; otherwise `wake` + sent from `onReady` | — |

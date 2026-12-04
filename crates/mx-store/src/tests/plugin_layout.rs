@@ -143,6 +143,12 @@ fn sessions_list_has_screen_and_kind() {
     let find = |id: &str| list.iter().find(|j| j["id"] == id).unwrap().clone();
     assert_eq!(find("left")["screen"], Value::Null);
     assert_eq!(find("right")["screen"], "desk/2");
+    assert_eq!(find("right")["screens"], json!(["desk/2"]));
+    rig.s.add_to_screen("right", None).unwrap();
+    let list: Vec<Value> = rig.s.session_list().iter().map(|s| s.to_json("desk", false)).collect();
+    let right = list.iter().find(|j| j["id"] == "right").unwrap();
+    assert_eq!(right["screen"], "desk/2");
+    assert_eq!(right["screens"], json!(["desk/2", null]));
     assert_eq!(find("left")["kind"], "claude");
 }
 

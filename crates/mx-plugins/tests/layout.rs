@@ -41,13 +41,15 @@ async fn run(method: &str, params: Value) -> (Result<Value, RpcError>, Arc<FakeH
     call(FakeHost::default(), &with(&["layout"]), method, params).await
 }
 
-const METHODS: [(&str, &str); 22] = [
+const METHODS: [(&str, &str); 24] = [
     ("screen.create", r#"{"name":"a"}"#),
     ("screen.delete", r#"{"id":"desk/a"}"#),
     ("screen.configure", r#"{"id":null,"scoped":true}"#),
     ("screen.list", "{}"),
     ("screen.enter", r#"{"id":null}"#),
     ("tab.moveToScreen", r#"{"tabId":"t","screen":null}"#),
+    ("tab.addToScreen", r#"{"tabId":"t","screen":"desk/a"}"#),
+    ("tab.removeFromScreen", r#"{"tabId":"t","screen":null}"#),
     ("layout.get", "{}"),
     ("layout.set", r#"{"tree":"t"}"#),
     ("pane.focus", r#"{"tabId":"t"}"#),
@@ -114,6 +116,20 @@ async fn screen_ids_accept_string_or_null() {
     assert_eq!(host.calls(), vec![r#"tab.moveToScreen t Some("desk/a") true"#]);
     let (out, _) = run("screen.enter", json!({})).await;
     assert_eq!(out, Err(RpcError::required("id")));
+}
+
+#[tokio::test]
+async fn adding_and_removing_a_screen_reach_the_host() {
+    let (out, host) = run("tab.addToScreen", json!({"tabId": "t", "screen": "desk/a"})).await;
+    assert_eq!(out.unwrap(), Value::Null);
+    assert_eq!(host.calls(), vec![r#"tab.addToScreen t Some("desk/a")"#]);
+    let (out, host) = run("tab.removeFromScreen", json!({"tabId": "t", "screen": null})).await;
+    assert_eq!(out.unwrap(), Value::Null);
+    assert_eq!(host.calls(), vec!["tab.removeFromScreen t None"]);
+    let (out, _) = run("tab.addToScreen", json!({"tabId": "t"})).await;
+    assert_eq!(out, Err(RpcError::required("screen")));
+    let (out, _) = run("tab.removeFromScreen", json!({"screen": null})).await;
+    assert!(out.is_err());
 }
 
 #[tokio::test]

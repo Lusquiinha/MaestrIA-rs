@@ -38,6 +38,7 @@ pub struct SessionJson {
     pub owner_tag: Option<String>,
     pub embedded: bool,
     pub screen: Option<String>,
+    pub screens: Vec<Option<String>>,
     pub activity: SessionActivity,
 }
 
@@ -101,6 +102,7 @@ impl SessionJson {
         m.insert("owner".into(), opt(&self.owner));
         m.insert("embedded".into(), Value::from(self.embedded));
         m.insert("screen".into(), opt(&self.screen));
+        m.insert("screens".into(), self.screens.iter().map(opt).collect());
         if self.owner.as_deref() == Some(caller_id) {
             m.insert("tag".into(), opt(&self.owner_tag));
         }

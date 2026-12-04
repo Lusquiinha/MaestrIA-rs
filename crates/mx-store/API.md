@@ -97,16 +97,20 @@ Group(idx of 4)} chosen_tint_of reading() last_import() matches(t) hits() has_hi
   settle waits out the folder-trust prompt (2 s × 300); alerts of a tab with a portrait carry it.
 - Screens: `None` = sessions, `"<plugin>"` = the plugin's own screen (`contributes.screen`), `"<plugin>/<name>"` =
   free screen. `create_screen delete_screen configure_screen screens() -> Vec<ScreenInfo> enter_screen
-  move_to_screen screen_scoped`; `Tab.screen` pins a tab to a free screen. The current screen is its own state:
+  move_to_screen add_to_screen remove_from_screen screen_scoped screens_of is_on`. `Tab.memberships` (screen + per-screen pin)
+  is the one source of a tab's screens (empty = its home: the plugin screen of its view or owner, else sessions); every tree
+  holds only tabs on that screen, once. `close_pane` takes a tab on several screens off the current one, `close_tab` ends
+  it everywhere. The current screen is its own state:
   only plugin screens follow the sidebar, leaving one returns to the last free (or sessions) screen. Free screens,
   their trees and the current one are saved (restored before the sessions tree, so pins survive); an inactive
-  plugin's free screens are hidden (tabs count as sessions, `screen` kept, `release_hidden` when placed on
-  sessions), an uninstalled one's hand their tabs to sessions. `screen.changed`, `tab.screenChanged` and
-  `layout.changed` (one per changed screen, parked ones included) go to plugins with `layout`.
+  plugin's free screens are hidden (their memberships are kept but skipped; a tab on no other screen counts as sessions
+  and `release_hidden` drops them when it is placed), an uninstalled one's hand their tabs to sessions. `screen.changed`,
+  `tab.screenChanged`, `tab.screensChanged` and `layout.changed` (one per changed screen, parked ones included) go to
+  plugins with `layout`.
 - Sidebar strip (one row above the sessions list, one plugin at a time): `set_strip(plugin, Vec<StripItem>)` (error if
   another active plugin holds it) `clear_strip(plugin) strip() -> Option<(owner, &[StripItem])> strip_clicked(item)`
   → `view.action {viewId: "strip", action: item}` to the owner. `StripBadge` = `waiting`/`working`. Gone with the
-  plugin. A scoped screen (`screen_scoped`) lists only the tabs whose `screen_of` is the current screen.
+  plugin. A scoped screen (`screen_scoped`) lists only the tabs that are on the current screen (`is_on`).
 
 ## Test fakes (`testing`)
 `FakeClock`, `FakeTerms` (+`TermLog`, `give_pid`, `exit`), `FakeNotifier`, `FakeBus`, `FakeHooks`.

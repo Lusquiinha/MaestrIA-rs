@@ -237,7 +237,8 @@ fn session(id: &str, owner: Option<&str>, tag: Option<&str>) -> SessionJson {
         owner: owner.map(str::to_owned),
         owner_tag: tag.map(str::to_owned),
         embedded: false,
-        screen: None,
+        screen: Some("desk/2".into()),
+        screens: vec![Some("desk/2".into()), None],
         activity: SessionActivity { prompts: 1, tools: 2, touched: vec![], last_prompt: None, last_message: None },
     }
 }
@@ -254,6 +255,8 @@ async fn the_owner_tag_is_private_and_activity_needs_hooks() {
     assert_eq!(first["project"], json!("login quebrado"));
     assert_eq!(first["featureOrHotfixKind"], json!("hotfix"));
     assert_eq!(first["workspaces"], json!(["ATRIUM"]));
+    assert_eq!(first["screen"], json!("desk/2"));
+    assert_eq!(first["screens"], json!(["desk/2", null]));
     let q = info(json!({"id": "q", "version": "1", "main": ["x"], "permissions": ["hooks"]}));
     let (out, _) = call(host(), &q, "sessions.list", json!({})).await;
     let first = out.unwrap()[0].clone();

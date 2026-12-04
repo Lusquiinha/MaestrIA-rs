@@ -230,6 +230,14 @@ impl PluginHostApi for FakeHost {
         self.rec(format!("tab.moveToScreen {tab} {screen:?} {follow}"));
         done(Ok(()))
     }
+    fn add_to_screen(&self, _: &PluginInfo, tab: String, screen: Option<String>) -> HostResult<'_, ()> {
+        self.rec(format!("tab.addToScreen {tab} {screen:?}"));
+        done(Ok(()))
+    }
+    fn remove_from_screen(&self, _: &PluginInfo, tab: String, screen: Option<String>) -> HostResult<'_, ()> {
+        self.rec(format!("tab.removeFromScreen {tab} {screen:?}"));
+        done(Ok(()))
+    }
     fn layout_get(&self, _: &PluginInfo, screen: Option<Option<String>>) -> HostResult<'_, Value> {
         self.rec(format!("layout.get {screen:?}"));
         done(Ok(serde_json::json!({"tree": null, "focused": null, "zoomed": null})))

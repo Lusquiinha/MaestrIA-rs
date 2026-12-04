@@ -304,6 +304,14 @@ impl PluginHostApi for PluginHost {
         self.run(move |s| s.move_to_screen(&tab_id, screen, follow).map_err(RpcError::invalid))
     }
 
+    fn add_to_screen(&self, _: &PluginInfo, tab_id: String, screen: Option<String>) -> HostResult<'_, ()> {
+        self.run(move |s| s.add_to_screen(&tab_id, screen).map_err(RpcError::invalid))
+    }
+
+    fn remove_from_screen(&self, _: &PluginInfo, tab_id: String, screen: Option<String>) -> HostResult<'_, ()> {
+        self.run(move |s| s.remove_from_screen(&tab_id, screen).map_err(RpcError::invalid))
+    }
+
     fn layout_get(&self, _: &PluginInfo, screen: Option<Option<String>>) -> HostResult<'_, Value> {
         self.run(move |s| s.plugin_layout_get(screen))
     }

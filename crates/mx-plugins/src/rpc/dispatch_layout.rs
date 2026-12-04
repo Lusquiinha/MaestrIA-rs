@@ -109,6 +109,8 @@ fn is_layout_method(method: &str) -> bool {
             | "screen.list"
             | "screen.enter"
             | "tab.moveToScreen"
+            | "tab.addToScreen"
+            | "tab.removeFromScreen"
             | "layout.get"
             | "layout.set"
             | "pane.focus"
@@ -144,6 +146,14 @@ async fn run(api: &dyn PluginHostApi, p: &PluginInfo, method: &str, params: &Obj
         "tab.moveToScreen" => {
             let tab = tab_id(params)?;
             api.move_to_screen(p, tab, screen_id(params, "screen")?, is_true(params, "follow")).await.map(|_| Value::Null)
+        }
+        "tab.addToScreen" => {
+            let tab = tab_id(params)?;
+            api.add_to_screen(p, tab, screen_id(params, "screen")?).await.map(|_| Value::Null)
+        }
+        "tab.removeFromScreen" => {
+            let tab = tab_id(params)?;
+            api.remove_from_screen(p, tab, screen_id(params, "screen")?).await.map(|_| Value::Null)
         }
         "layout.get" => api.layout_get(p, optional_screen(params)?).await,
         "layout.set" => {

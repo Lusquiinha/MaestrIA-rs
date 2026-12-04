@@ -182,12 +182,12 @@ fn the_capability_list_is_the_2_7_one_plus_picture_zoom_focus_zoom_pan_key_liste
         [
             "rfw", "floats", "input", "form", "modal", "editor", "sprites", "zoom", "textInput", "openInBackground",
             "markdown", "pasteImage", "keys", "arrows", "wake", "hibernate", "portrait", "closeSessions", "modalFrom",
-            "selectable", "rename", "picture", "zoomFocus", "zoomPan", "keyListener", "tint", "screens", "layout", "terminalRead", "appControl", "keybindings", "strip"
+            "selectable", "rename", "picture", "zoomFocus", "zoomPan", "keyListener", "tint", "screens", "layout", "terminalRead", "appControl", "keybindings", "strip", "replicate"
         ]
     );
     assert!(mx_plugins::CAPABILITIES[..26].iter().all(|c| c.2));
     let landed: Vec<&str> = mx_plugins::CAPABILITIES[26..].iter().filter(|c| c.2).map(|c| c.0).collect();
-    assert_eq!(landed, ["screens", "layout", "terminalRead", "appControl", "keybindings", "strip"]);
+    assert_eq!(landed, ["screens", "layout", "terminalRead", "appControl", "keybindings", "strip", "replicate"]);
 }
 
 #[tokio::test]

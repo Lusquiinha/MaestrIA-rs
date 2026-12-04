@@ -220,6 +220,8 @@ pub trait PluginHostApi: Send + Sync {
         screen: Option<String>,
         follow: bool,
     ) -> HostResult<'_, ()>;
+    fn add_to_screen(&self, plugin: &PluginInfo, tab_id: String, screen: Option<String>) -> HostResult<'_, ()>;
+    fn remove_from_screen(&self, plugin: &PluginInfo, tab_id: String, screen: Option<String>) -> HostResult<'_, ()>;
     fn layout_get(&self, plugin: &PluginInfo, screen: Option<Option<String>>) -> HostResult<'_, Value>;
     fn layout_set(&self, plugin: &PluginInfo, screen: Option<Option<String>>, tree: Value) -> HostResult<'_, ()>;
     fn pane_focus(&self, plugin: &PluginInfo, tab_id: String) -> HostResult<'_, ()>;

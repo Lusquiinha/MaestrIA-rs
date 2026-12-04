@@ -65,13 +65,13 @@ MaestrIA mínima, e um plugin que pede uma mais nova é recusado ao carregar e m
   inválida }`, `OpenClaude { background }`, `OpenShell`, `ViewOpen { from, width, height }`, `ViewUpdate`,
   `SidebarUpdate { badge: BadgeUpdate }`, `FloatContent`, `SuggestionCreated`, `RfwUpdate`,
   `TabOwner { tab_id, kind, owner }`.
-- Com `layout` (`dispatch_layout`): screen_create/delete/configure, screens, screen_enter, move_to_screen, layout_get/set (folhas = id de aba, splits `{axis, weights, children}`; `screen` ausente = atual, `null` = sessões; `layout.set` recusa aba de outra tela),
+- Com `layout` (`dispatch_layout`): screen_create/delete/configure, screens, screen_enter, move_to_screen, add_to_screen, remove_from_screen (`tab.addToScreen`/`tab.removeFromScreen {tabId, screen}`), layout_get/set (folhas = id de aba, splits `{axis, weights, children}`; `screen` ausente = atual, `null` = sessões; `layout.set` recusa aba que não está naquela tela),
   pane_focus/focus_toward/swap_toward/place/unplace/drop_at_edge/zoom/equalize/undo/pin, sidebar_show (idempotente)/toggle, strip_set/clear.
   Tipos: `Dir`, `Edge`, `PlaceHow`, `PanePlace`, `StripEntry`, `ScreenCreate`. Ids de tela: `None` = sessões, `"<plugin>"` = tela própria, `"<plugin>/<nome>"` = tela livre.
 - Com `terminal.read`: `read_terminal(ReadTerminal { tab_id, scrollback })` → `{text, cursor, rows, cols}` (scrollback 0..10000).
 - Com `app.control` (`dispatch_app`): `app.run` lista tudo mas recusa ações `ui` e `destructive` (e as que abrem sessão sem `sessions.create`, decidido no host); `tab.close {tabId, callerTabId?}` recusa a aba do próprio chamador, e claude/terminal alheio pede `sessions.close` (no host); `settings.*.get` recusa `key` que não seja texto; `ScreenCreate.scoped` é `Option<bool>` (ausente = não muda); `AppActionJson { id, label, key, ui, destructive, source }`.
-- Eventos novos (`PluginBus::emit`): `session.context`, `session.renamed` (`onSession`); `screen.changed`, `tab.screenChanged`, `layout.changed`, `focus.changed` (só plugins já rodando com `layout`).
-  `SessionJson` ganha `screen`. `CAPABILITIES` ganha `screens`, `layout`, `terminalRead`, `appControl`, `keybindings`, `strip` (todas `landed`).
+- Eventos novos (`PluginBus::emit`): `session.context`, `session.renamed` (`onSession`); `screen.changed`, `tab.screenChanged`, `tab.screensChanged`, `layout.changed`, `focus.changed` (só plugins já rodando com `layout`).
+  `SessionJson` ganha `screen` (primária) e `screens` (todas). `CAPABILITIES` ganha `screens`, `layout`, `terminalRead`, `appControl`, `keybindings`, `strip`, `replicate` (todas `landed`).
 - `rpc::keys::{parse_keys, bad_keys, MAX_KEYS}` (nomes ↔ `mx_core::ports::TermKey`);
   `rpc::portrait::{resolve_portrait, not_claude}` (realpath dentro de pluginDir/dataDir, senão -32001).
 - `HostDispatcher::new(api)` (+`with_window_probe`) valida params/permissões e monta os resultados
