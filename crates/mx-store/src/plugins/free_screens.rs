@@ -201,7 +201,7 @@ impl Store {
     }
 
     pub(crate) fn release_hidden(&mut self, tab: &str) {
-        if !self.tab(tab).is_some_and(|t| self.hidden_screen_of(t).is_some()) {
+        if self.tab(tab).is_none_or(|t| self.hidden_screen_of(t).is_none()) {
             return;
         }
         self.drop_parked(tab);
