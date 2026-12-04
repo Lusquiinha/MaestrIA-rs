@@ -9,18 +9,22 @@ MaestrIA mínima, e um plugin que pede uma mais nova é recusado ao carregar e m
 `initialize` na ordem do 2.7; só as `landed` vão no fio — quem entrega um widget liga a dele aqui.
 
 ## Manifesto (`manifest`)
+- `main` aceita texto, lista ou objeto por plataforma (`platform_key()` = `<os>-<arch>`, ex. `linux-x64`, `darwin-arm64`; cai em `"default"`).
 - `PluginManifest::parse(&Obj)` / `parse_for(&Obj, linux)` / `read(dir)` → `Result<_, ManifestError(String)>`
   com as mensagens verbatim e a ordem de erro do Dart. `has_process()`, `activates_on(ev)`, `allows(perm)`.
 - `PluginCommand { plugin_id, id, title, target, run, send, key: Option<Chord>, icon, sidebar }`,
   `full_id()`, `short_title(plugin_name)`. `CommandTarget { Plugin, Terminal, Background, Session }`.
 - `PluginSetting { id, title, kind: SettingType, description, default, options, group }`, `resolve(saved)`;
   `SettingType::Folders` = lista de `root`s (`[]` quando o salvo não é lista de textos).
-- `PluginTool { name, description, input_schema, ask }` (`contributes.tools`, nome `<último segmento do id, com - virando _>_…`,
+- `PluginKeybinding { plugin_id, command, key: Option<Chord>, args, title, index }` (`contributes.keybindings`, mais o `key` de cada comando como `#0`):
+  `binding_id()` = `<plugin>:<comando>#<n>` (n = posição no manifesto, tecla recusada também conta), `full_command()`,
+  `chord_in(overrides)` (override de `prefs.shortcuts`: `""` = limpo). `PluginManifest.keybindings`, `Plugins::keybindings()`.
+- `PluginTool { name, description, input_schema, ask }` (`ask: true` tira a ferramenta de `permissions.allow` via `PluginTools::asking()`; `contributes.tools`, nome `<último segmento do id, com - virando _>_…`,
   fora de `RESERVED_TOOLS = ["suggest_task", "dismiss_task"]`); `trust_facts` lista as ferramentas.
-- `Permission { Hooks, TerminalWrite, SessionsCreate, SessionsClose, Notifications }`: `id()`, `label()`, `by_id()`.
+- `Permission { Hooks, TerminalWrite, SessionsCreate, SessionsClose, Notifications, Layout, TerminalRead, AppControl }`: `id()`, `label()`, `by_id()`.
 
 ## Teclas (`chord`)
-`Key`, `Chord { key, meta, control, alt, shift }`: `parse("meta+alt+g")`, `for_host(linux)` (meta→Ctrl+Shift),
+`Key`, `Chord { key, meta, sup, control, alt, shift }`: `parse("meta+alt+g")` (aceita `super`), `for_host(linux)` (meta→Ctrl+Shift; `super` fica Super no Linux e vira `meta` no mac), `normalized()`,
 `label(linux)`, `rejection(linux)`, `accepts(&KeyPress)`, `hits(&KeyPress)` (fallback físico a–z/0–9).
 `KeyPress { key, physical: Option<u32> /* USB HID usage, página 7: a=0x04 */, meta, control, alt, shift }`.
 
@@ -37,7 +41,7 @@ MaestrIA mínima, e um plugin que pede uma mais nova é recusado ao carregar e m
 - Processo: `startup()`, `start(id).await`, `stop(id)`, `stop_all()`, `kill_all()`, `restart(id)`,
   `set_enabled(id, on)`, `wake(id)`, `tell(id, type, data)`, `emit(type, data, activations, needs)`
   (também `mx_core::ports::PluginBus`), `view_action(plugin, view, action, values)`,
-  `invoke(&cmd, context) -> Result<Value, RpcError>`, `offer_suggestion(id, params)`,
+  `invoke(&cmd, context)` / `invoke_with(&cmd, context, args: Option<Value>)` (`args` vai em `command.invoke`) `-> Result<Value, RpcError>`, `offer_suggestion(id, params)`,
   `tools() -> Vec<PluginTool>` (plugins ligados; nome repetido: vale o primeiro, o outro fica no log),
   `call_tool(tab, cwd, name, args) -> Result<Value, RpcError>` (`tool.call`, `TOOL_TIMEOUT` = 120 s).
   Regras: só `onStartup`/enable/install/link sobem sozinhos; eventos nunca revivem um crash; comandos,
@@ -51,7 +55,7 @@ MaestrIA mínima, e um plugin que pede uma mais nova é recusado ao carregar e m
 ## RPC (`rpc`)
 - `RpcError { code, message }` com construtores das mensagens verbatim (`no_tab`, `no_focused_tab`,
   `no_session_on_screen`, `no_process(title)`, `no_window`, …). `rpc::wire` = enquadramento compacto.
-- `PluginHostApi` (a store implementa; 37 métodos, todos `HostResult<'_, T>` = BoxFuture): banner, notify,
+- `PluginHostApi` (a store implementa; todos `HostResult<'_, T>` = BoxFuture; os métodos novos abaixo vêm de `dispatch_layout.rs`, `dispatch_app.rs` e `dispatch_sessions.rs`): banner, notify,
   open_url, pick, input, form, clipboard_write, sessions, focused_session, focus_session, folders,
   features_or_hotfixes, workspaces, chats, open_in_editor, send_text, read_terminal, send_keys, paste_clipboard,
   open_claude, open_shell, rename_session, tint_session, wake_session, hibernate_session, set_portrait, tab_owner(id),
@@ -61,6 +65,13 @@ MaestrIA mínima, e um plugin que pede uma mais nova é recusado ao carregar e m
   inválida }`, `OpenClaude { background }`, `OpenShell`, `ViewOpen { from, width, height }`, `ViewUpdate`,
   `SidebarUpdate { badge: BadgeUpdate }`, `FloatContent`, `SuggestionCreated`, `RfwUpdate`,
   `TabOwner { tab_id, kind, owner }`.
+- Com `layout` (`dispatch_layout`): screen_create/delete/configure, screens, screen_enter, move_to_screen, layout_get/set (folhas = id de aba, splits `{axis, weights, children}`; `screen` ausente = atual, `null` = sessões; `layout.set` recusa aba de outra tela),
+  pane_focus/focus_toward/swap_toward/place/unplace/drop_at_edge/zoom/equalize/undo/pin, sidebar_show (idempotente)/toggle, strip_set/clear.
+  Tipos: `Dir`, `Edge`, `PlaceHow`, `PanePlace`, `StripEntry`, `ScreenCreate`. Ids de tela: `None` = sessões, `"<plugin>"` = tela própria, `"<plugin>/<nome>"` = tela livre.
+- Com `terminal.read`: `read_terminal(ReadTerminal { tab_id, scrollback })` → `{text, cursor, rows, cols}` (scrollback 0..10000).
+- Com `app.control` (`dispatch_app`): `app.run` lista tudo mas recusa ações `ui` e `destructive`; `tab.close {tabId, callerTabId?}` recusa a aba do próprio chamador; `AppActionJson { id, label, key, ui, destructive, source }`.
+- Eventos novos (`PluginBus::emit`): `session.context`, `session.renamed` (`onSession`); `screen.changed`, `tab.screenChanged`, `layout.changed`, `focus.changed` (só plugins já rodando com `layout`).
+  `SessionJson` ganha `screen`. `CAPABILITIES` ganha `screens`, `layout`, `terminalRead`, `appControl`, `keybindings`, `strip` (todas `landed`).
 - `rpc::keys::{parse_keys, bad_keys, MAX_KEYS}` (nomes ↔ `mx_core::ports::TermKey`);
   `rpc::portrait::{resolve_portrait, not_claude}` (realpath dentro de pluginDir/dataDir, senão -32001).
 - `HostDispatcher::new(api)` (+`with_window_probe`) valida params/permissões e monta os resultados
