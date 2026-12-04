@@ -94,9 +94,10 @@ pub fn page(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) -> AnyElem
         }
     }
     for g in plugins {
-        let name = g.to_owned();
-        col = col.child(group_title(format!("Plugin {g}")).debug_selector(move || format!("plugin-shortcuts:{name}")));
-        for r in plugin_rows.iter().filter(|r| r.group == g) {
+        let in_group: Vec<&ShortcutRow> = plugin_rows.iter().filter(|r| r.group == g).collect();
+        let (id, title) = (g.to_owned(), in_group.first().map_or(g, |r| r.group_title.as_str()));
+        col = col.child(group_title(format!("Plugin {title}")).debug_selector(move || format!("plugin-shortcuts:{id}")));
+        for r in in_group {
             col = col.child(row(d, r, true, cx));
         }
     }

@@ -20,6 +20,7 @@ fn shortcuts() -> Vec<ShortcutRow> {
         label: label.into(),
         hint: hint.map(Into::into),
         group: group.into(),
+        group_title: group.into(),
         chords: chords.iter().map(|c| chord(c)).collect(),
         changed,
     };
@@ -38,9 +39,10 @@ fn shortcuts() -> Vec<ShortcutRow> {
 fn plugin_shortcuts() -> Vec<ShortcutRow> {
     let row = |n: u8, chords: Vec<(String, String)>, changed: bool| ShortcutRow {
         action: format!("maestria.desktops:goto#{}", n - 1),
-        label: "ir para o desktop".into(),
-        hint: Some(format!("n: {n}")),
-        group: "Desktops".into(),
+        label: format!("ir para o desktop · n={n}"),
+        hint: None,
+        group: "maestria.desktops".into(),
+        group_title: "Desktops".into(),
         chords,
         changed,
     };

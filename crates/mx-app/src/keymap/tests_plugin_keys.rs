@@ -84,8 +84,21 @@ fn abnt2_shift_digit_hits_by_physical_key() {
     let abnt2 = KeyPress { key: Key::Char('!'), physical: Some(0x1e), meta: false, control: true, alt: true, shift: true };
     assert_eq!(hit(&r, &abnt2), goto(1));
     let shift_dropped = KeyPress { shift: false, physical: None, ..abnt2 };
-    assert_eq!(hit(&r, &shift_dropped), goto(1));
+    assert_eq!(hit(&r, &shift_dropped), goto(1).filter(|_| cfg!(target_os = "linux")));
     assert_eq!(hit(&r, &ctrl_alt('1')), None);
+}
+
+#[test]
+fn a_digit_symbol_off_the_digit_row_or_off_linux_is_not_a_shifted_digit() {
+    let r = desk(json!([{"command": "goto", "key": "ctrl+alt+shift+1", "args": {"n": 1}}]));
+    let azerty = KeyPress { key: Key::Char('!'), physical: Some(0x38), meta: false, control: true, alt: true, shift: false };
+    assert_eq!(hit(&r, &azerty), None);
+    let ampersand_on_the_1_key = KeyPress { key: Key::Char('&'), physical: Some(0x1e), ..azerty };
+    assert_eq!(hit(&r, &ampersand_on_the_1_key), None);
+    let abnt2_shift_dropped = KeyPress { physical: Some(0x1e), ..azerty };
+    assert_eq!(hit(&r, &abnt2_shift_dropped), goto(1));
+    let no_physical = KeyPress { physical: None, ..azerty };
+    assert_eq!(plugin_hit(r.s.plugins().unwrap(), &r.s.prefs().shortcuts, &no_physical, false), None);
 }
 
 #[test]
@@ -112,8 +125,8 @@ fn plugin_rows_list_each_binding_with_its_key_and_args() {
     ]));
     let rows = plugin_shortcut_rows(&r.s);
     assert_eq!(rows.len(), 2);
-    assert_eq!((rows[0].action.as_str(), rows[0].label.as_str(), rows[0].hint.as_deref()), ("desk:goto#0", "ir para o desktop", Some("n: 1")));
-    assert_eq!(rows[0].group, "Desktops");
+    assert_eq!((rows[0].action.as_str(), rows[0].label.as_str(), rows[0].hint.as_deref()), ("desk:goto#0", "ir para o desktop · n=1", None));
+    assert_eq!((rows[0].group.as_str(), rows[0].group_title.as_str()), ("desk", "Desktops"));
     assert_eq!(rows[0].chords, [("ctrl+alt+1".to_owned(), "Ctrl+Alt+1".to_owned())]);
     assert!(!rows[0].changed);
     assert_eq!(rows[1].label, "Ir pro 2");

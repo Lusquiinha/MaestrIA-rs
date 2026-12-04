@@ -61,6 +61,7 @@ pub struct ShortcutRow {
     pub label: String,
     pub hint: Option<String>,
     pub group: String,
+    pub group_title: String,
     pub chords: Vec<(String, String)>,
     pub changed: bool,
 }

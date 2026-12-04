@@ -16,6 +16,7 @@ pub fn shortcut_rows(map: &Keymap) -> Vec<ShortcutRow> {
             label: a.label().to_owned(),
             hint: a.hint().map(str::to_owned),
             group: a.group().to_owned(),
+            group_title: a.group().to_owned(),
             chords: map.chords(a).iter().map(|c| (chord_id(c), c.label(map.linux()))).collect(),
             changed: !map.is_default(a),
         })

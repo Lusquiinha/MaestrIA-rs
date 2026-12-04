@@ -14,10 +14,16 @@ const SHIFTED_DIGITS: [(char, char); 10] =
     [('!', '1'), ('@', '2'), ('#', '3'), ('$', '4'), ('%', '5'), ('^', '6'), ('&', '7'), ('*', '8'), ('(', '9'), (')', '0')];
 
 // gpui on Linux reports Shift+1 as "!" and drops the shift.
-fn shifted_digit(p: &KeyPress) -> Option<KeyPress> {
+const SHIFT_DROPPED: bool = cfg!(target_os = "linux");
+
+fn shifted_digit(p: &KeyPress, linux: bool) -> Option<KeyPress> {
     let Key::Char(c) = p.key else { return None };
-    let digit = SHIFTED_DIGITS.iter().find(|(symbol, _)| *symbol == c)?.1;
-    Some(KeyPress { key: Key::Char(digit), shift: true, ..*p })
+    let digit = Key::Char(SHIFTED_DIGITS.iter().find(|(symbol, _)| *symbol == c)?.1);
+    let from_digit_row = match p.physical {
+        Some(usage) => digit.physical_usage() == Some(usage),
+        None => linux && SHIFT_DROPPED,
+    };
+    from_digit_row.then_some(KeyPress { key: digit, shift: true, physical: None, ..*p })
 }
 
 pub fn plugin_hit(plugins: &Plugins, overrides: &Obj, p: &KeyPress, linux: bool) -> Option<(String, Option<Value>)> {
@@ -28,7 +34,7 @@ pub fn plugin_hit(plugins: &Plugins, overrides: &Obj, p: &KeyPress, linux: bool)
             .filter_map(|b| b.chord_in(overrides).filter(|c| c.hits(p)).map(|c| (b, c)))
             .min_by(|a, b| a.0.plugin_id.cmp(&b.0.plugin_id))
     };
-    let (b, chord) = find(p).or_else(|| shifted_digit(p).and_then(|q| find(&q)))?;
+    let (b, chord) = find(p).or_else(|| shifted_digit(p, linux).and_then(|q| find(&q)))?;
     plugins.note(&b.plugin_id, &format!("tecla {} → {}", chord.label(linux), b.command));
     Some((b.full_command(), b.args.clone()))
 }
@@ -62,6 +68,14 @@ pub fn binding_label(store: &Store, b: &PluginKeybinding) -> String {
     if let Some(t) = &b.title {
         return t.clone();
     }
+    let title = command_title(store, b);
+    match &b.args {
+        Some(args) => format!("{title} · {}", args_summary(args)),
+        None => title,
+    }
+}
+
+fn command_title(store: &Store, b: &PluginKeybinding) -> String {
     let Some(r) = store.plugins() else { return b.command.clone() };
     let name = r.get(&b.plugin_id).map(|p| p.name().to_owned()).unwrap_or_default();
     r.command_by_id(&b.full_command()).map_or_else(|| b.command.clone(), |c| c.short_title(&name).to_owned())
@@ -74,9 +88,9 @@ fn plain(v: &Value) -> String {
     }
 }
 
-fn args_hint(args: &Value) -> String {
+fn args_summary(args: &Value) -> String {
     match args {
-        Value::Object(m) => m.iter().map(|(k, v)| format!("{k}: {}", plain(v))).collect::<Vec<_>>().join(", "),
+        Value::Object(m) => m.iter().map(|(k, v)| format!("{k}={}", plain(v))).collect::<Vec<_>>().join(", "),
         other => plain(other),
     }
 }
@@ -89,8 +103,9 @@ pub fn plugin_shortcut_rows(store: &Store) -> Vec<ShortcutRow> {
         .map(|(b, chord)| ShortcutRow {
             action: b.binding_id(),
             label: binding_label(store, &b),
-            hint: b.args.as_ref().map(args_hint),
-            group: r.get(&b.plugin_id).map_or_else(|| b.plugin_id.clone(), |p| p.name().to_owned()),
+            hint: None,
+            group_title: r.get(&b.plugin_id).map_or_else(|| b.plugin_id.clone(), |p| p.name().to_owned()),
+            group: b.plugin_id.clone(),
             chords: chord.map(|c| (chord_id(&c), c.label(LINUX))).into_iter().collect(),
             changed: overrides.contains_key(&b.binding_id()),
         })

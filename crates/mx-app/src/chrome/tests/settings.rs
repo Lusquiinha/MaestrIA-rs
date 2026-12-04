@@ -133,7 +133,7 @@ fn plugin_keybindings_get_a_section_per_plugin_with_the_same_recorder(cx: &mut T
     cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(820.)));
     d.read_with(cx, |d, _| d.scroll.set_offset(gpui::point(gpui::px(0.), gpui::px(-1000.))));
     super::ui::redraw(cx);
-    assert!(cx.debug_bounds("plugin-shortcuts:Desktops").is_some());
+    assert!(cx.debug_bounds("plugin-shortcuts:maestria.desktops").is_some());
     assert!(cx.debug_bounds("keycap:Super+2").is_some());
     click(cx, "keycap:Ctrl+Alt+1");
     cx.simulate_keystrokes("ctrl-k");
