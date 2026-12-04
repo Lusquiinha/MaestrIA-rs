@@ -369,3 +369,22 @@ fn creating_an_existing_screen_keeps_scoped_unless_given() {
     rig.s.create_screen("desk", "2", None, Some(false)).unwrap();
     assert!(!rig.s.screens().into_iter().any(|s| s.scoped));
 }
+
+#[tokio::test]
+async fn dragging_a_hidden_tab_into_sessions_releases_it_from_its_screen() {
+    let mut rig = desk_with_tabs();
+    rig.s.toggle_pin("right");
+    rig.s.set_plugin_enabled("desk", false);
+    rig.s.settle().await;
+    rig.s.drop_tab("right", "left", PaneDrop::Split(DropSide::Right));
+    rig.s.drop_at_edge("a", DropSide::Left);
+    rig.s.set_plugin_enabled("desk", true);
+    rig.s.settle().await;
+    for id in ["right", "a"] {
+        assert_eq!(rig.t(id).screen, None, "{id}");
+        assert!(rig.s.is_open(id), "{id}");
+    }
+    assert!(rig.s.tree_of(Some("desk/2")).is_none());
+    rig.s.touch();
+    assert!(rig.t("right").pinned);
+}

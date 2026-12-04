@@ -176,6 +176,7 @@ impl Store {
         if !self.has_tab(id) {
             return;
         }
+        self.release_hidden(id);
         if self.screen_of_id(id).as_deref() != self.screen() {
             self.select(id);
             return;
@@ -212,6 +213,7 @@ impl Store {
         if !self.has_tab(id) || side == DropSide::Center {
             return;
         }
+        self.release_hidden(id);
         if self.screen_of_id(id).as_deref() != self.screen() {
             self.select(id);
             return;
