@@ -5,6 +5,7 @@ mod free_screens;
 mod host;
 mod layout_api;
 mod layout_events;
+mod memberships;
 mod screen;
 mod session_api;
 mod sessions;

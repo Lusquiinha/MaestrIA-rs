@@ -188,7 +188,7 @@ async fn restore_brings_back_history_marks_and_known_groups_only() {
     load(&mut rig, c);
     let (a, b) = (rig.s.tabs()[0].clone(), rig.s.tabs()[1].clone());
     assert_eq!(a.group_id.as_deref(), Some("g1"));
-    assert!(a.done && a.pinned);
+    assert!(a.done && a.pinned_on(None));
     assert_eq!((a.hooks.touched.len(), a.hooks.plans.len(), a.hooks.suggestions.len()), (1, 1, 1));
     assert!(b.group_id.is_none());
     assert_eq!(b.zoom, 11);

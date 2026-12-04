@@ -15,7 +15,7 @@ impl Store {
         }
         if self.focused != self.plugin.announced_focus {
             self.plugin.announced_focus = self.focused.clone();
-            let screen = self.focused.as_deref().and_then(|id| self.screen_of_id(id));
+            let screen = self.focused.as_ref().and(self.plugin.screens.current.clone());
             self.tell_layout("focus.changed", json!({"tabId": self.focused, "screen": screen}));
         }
     }

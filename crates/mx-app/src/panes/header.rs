@@ -83,7 +83,7 @@ impl Header {
                 .iter()
                 .filter(|x| x.id != t.id && !x.exited && x.agent_name.is_some() && x.agent_name == t.agent_name)
                 .count(),
-            pin: (t.pinned || store.pane_count() > 1).then_some(t.pinned),
+            pin: (store.is_pinned(&t.id) || store.pane_count() > 1).then_some(store.is_pinned(&t.id)),
             done: t.done,
             dim: show_focus && !focused,
             tint: store.tint_of(&t.id).map(|tt| mx.tab_tint(tt)),

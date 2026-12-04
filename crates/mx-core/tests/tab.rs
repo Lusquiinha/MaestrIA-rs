@@ -71,7 +71,7 @@ fn hibernated_and_pinned_and_done_live_in_the_layout_not_the_recipe() {
     t.session_id = Some("sess-1".into());
     assert!(t.to_json().get("done").is_none());
     t.hibernated = true;
-    t.pinned = true;
+    t.memberships = vec![Membership { screen: None, pinned: true }];
     t.done = true;
     t.group_id = Some("gp1".into());
     t.hooks.touched.push("/repo/a.md".into());
@@ -242,6 +242,19 @@ fn only_a_live_terminal_tab_remembers_its_id_for_the_daemon() {
 fn the_screen_is_saved_only_when_set() {
     let mut t = Tab::new("t1", &repo(), TabKind::Claude, "/repo", now());
     assert!(t.to_json().get("screen").is_none());
-    t.screen = Some("desk/2".into());
+    t.memberships = vec![Membership::on(Some("desk/2".into()))];
     assert_eq!(t.to_json()["screen"], json!("desk/2"));
+    assert!(t.to_json().get("screens").is_none());
+}
+
+#[test]
+fn several_screens_are_saved_with_the_primary_kept_readable() {
+    let mut t = Tab::new("t1", &repo(), TabKind::Claude, "/repo", now());
+    t.memberships = vec![Membership { screen: Some("desk/2".into()), pinned: true }, Membership::on(None)];
+    let j = t.to_json();
+    assert_eq!(j["screen"], json!("desk/2"));
+    assert_eq!(j["pinned"], json!(true));
+    assert_eq!(j["screens"], json!([{"id": "desk/2", "pinned": true}, {"id": null}]));
+    assert!(t.pinned_on(Some("desk/2")));
+    assert!(!t.pinned_on(None));
 }

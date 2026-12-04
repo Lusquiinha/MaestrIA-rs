@@ -4,7 +4,7 @@ use chrono::Timelike;
 use regex::Regex;
 use serde_json::{Value, json};
 
-use crate::json::Obj;
+use crate::json::{Obj, get_str, is_true};
 use crate::model::{
     ClaudeStatus, ContextUsage, Doc, Folder, FollowUp, HookState, Launcher, PluginViewRef, Setup,
     Tint, worktree::DETACHED,
@@ -54,6 +54,49 @@ pub struct TabCtx<'a> {
     pub now: Time,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Membership {
+    pub screen: Option<String>,
+    pub pinned: bool,
+}
+
+impl Membership {
+    pub fn on(screen: Option<String>) -> Membership {
+        Membership { screen, pinned: false }
+    }
+
+    fn to_json(&self) -> Value {
+        let mut m = Obj::new();
+        m.insert("id".into(), json!(self.screen));
+        if self.pinned {
+            m.insert("pinned".into(), json!(true));
+        }
+        Value::Object(m)
+    }
+
+    fn from_json(v: &Value) -> Option<Membership> {
+        let o = v.as_object()?;
+        let screen = match o.get("id") {
+            Some(Value::String(id)) => Some(id.clone()),
+            None | Some(Value::Null) => None,
+            Some(_) => return None,
+        };
+        Some(Membership { screen, pinned: is_true(o, "pinned") })
+    }
+
+    pub fn list_in(pane: &Obj) -> Vec<Membership> {
+        if let Some(Value::Array(items)) = pane.get("screens") {
+            return items.iter().filter_map(Membership::from_json).collect();
+        }
+        let screen = get_str(pane, "screen").lenient().map(str::to_owned);
+        let pinned = is_true(pane, "pinned");
+        if screen.is_none() && !pinned {
+            return Vec::new();
+        }
+        vec![Membership { screen, pinned }]
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tab {
     pub id: String,
@@ -84,10 +127,8 @@ pub struct Tab {
     pub zoom: i32,
     pub group_id: Option<String>,
     pub done: bool,
-    pub pinned: bool,
     pub in_active_tray: bool,
-    pub on_sessions: bool,
-    pub screen: Option<String>,
+    pub memberships: Vec<Membership>,
     pub hibernated: bool,
     pub rested_at: Option<Time>,
     pub unseen: bool,
@@ -132,16 +173,18 @@ impl Tab {
             zoom: 0,
             group_id: None,
             done: false,
-            pinned: false,
             in_active_tray: false,
-            on_sessions: false,
-            screen: None,
+            memberships: Vec::new(),
             hibernated: false,
             rested_at: None,
             unseen: false,
             exited: false,
             exit_code: None,
         }
+    }
+
+    pub fn pinned_on(&self, screen: Option<&str>) -> bool {
+        self.memberships.iter().any(|m| m.pinned && m.screen.as_deref() == screen)
     }
 
     pub fn is_reader(&self) -> bool {
@@ -333,7 +376,8 @@ impl Tab {
         if self.hibernated {
             m.insert("hibernated".into(), json!(true));
         }
-        if self.pinned {
+        let first = self.memberships.first();
+        if first.is_some_and(|m| m.pinned) {
             m.insert("pinned".into(), json!(true));
         }
         if self.in_active_tray {
@@ -342,8 +386,11 @@ impl Tab {
         if let Some(k) = &self.hotkey {
             m.insert("hotkey".into(), json!(k));
         }
-        if let Some(screen) = &self.screen {
+        if let Some(screen) = first.and_then(|m| m.screen.as_ref()) {
             m.insert("screen".into(), json!(screen));
+        }
+        if self.memberships.len() > 1 {
+            m.insert("screens".into(), self.memberships.iter().map(Membership::to_json).collect());
         }
         if matches!(self.kind, TabKind::Shell | TabKind::Claude) && !self.exited && !self.hibernated {
             m.insert("tabId".into(), json!(self.id));

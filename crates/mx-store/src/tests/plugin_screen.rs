@@ -192,7 +192,7 @@ fn pinned_sessions_stay_pinned_while_parked() {
     open(&mut rig, "quadro");
     rig.s.show_sidebar_view(Some("wiboor"));
     rig.s.show_sidebar_view(None);
-    assert!(rig.t("left").pinned);
+    assert!(rig.pinned("left"));
     assert!(rig.s.is_pinned("left"));
 }
 

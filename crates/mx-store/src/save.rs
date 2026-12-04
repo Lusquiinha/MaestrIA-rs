@@ -12,17 +12,7 @@ impl Store {
         if self.restoring || self.gone || self.quitting {
             return;
         }
-        let stale: Vec<String> = self
-            .tabs
-            .iter()
-            .filter(|t| t.pinned && !self.kept(t))
-            .map(|t| t.id.clone())
-            .collect();
-        for id in stale {
-            if let Some(t) = self.tab_mut(&id) {
-                t.pinned = false;
-            }
-        }
+        self.unpin_stale();
         let at = self.now() + SAVE_DEBOUNCE;
         self.timers.set(TimerKey::Save, at);
     }

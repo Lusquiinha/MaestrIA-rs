@@ -11,7 +11,7 @@ fn desk_plugin() -> Value {
     json!({"id": "desk", "name": "Desktops", "version": "1", "icon": "terminal", "permissions": ["layout"]})
 }
 
-fn plugins_dir(rig: &Rig) -> String {
+pub(super) fn plugins_dir(rig: &Rig) -> String {
     let root = rig.mkdir("plugins");
     write_plugin(&root, "desk", desk_plugin());
     write_plugin(&root, "wiboor", board(json!(true)));
@@ -19,18 +19,18 @@ fn plugins_dir(rig: &Rig) -> String {
     root
 }
 
-fn attach(rig: &mut Rig, root: &str) {
+pub(super) fn attach(rig: &mut Rig, root: &str) {
     let data = rig.mkdir("plugin-data");
     rig.s.attach_plugins(Plugins::with_dirs(root.into(), data.into()));
 }
 
-fn split(rig: &mut Rig) {
+pub(super) fn split(rig: &mut Rig) {
     rig.s.select("left");
     rig.s.drop_tab("right", "left", PaneDrop::Split(DropSide::Right));
     rig.s.focus_pane("right");
 }
 
-fn desk() -> Rig {
+pub(super) fn desk() -> Rig {
     let mut rig = Rig::new();
     let root = plugins_dir(&rig);
     attach(&mut rig, &root);
@@ -154,7 +154,7 @@ async fn disabling_the_plugin_hides_its_screens_until_it_comes_back() {
     assert_eq!(listed, ["a", "left", "right"]);
     assert_eq!(rig.s.config().screens.len(), 1);
     rig.s.touch();
-    assert!(rig.t("right").pinned);
+    assert!(rig.pinned("right"));
     rig.s.select("a");
     assert!(rig.s.is_open("a"));
     rig.s.set_plugin_enabled("desk", true);
@@ -163,7 +163,7 @@ async fn disabling_the_plugin_hides_its_screens_until_it_comes_back() {
     assert_eq!(rig.s.screen_of(rig.t("a")), None);
     assert_eq!(rig.s.tree_of(Some("desk/2")).map(|t| t.order()), Some(vec!["right".to_owned()]));
     assert!(rig.s.is_open("a"));
-    assert!(rig.t("right").pinned);
+    assert!(rig.pinned("right"));
 }
 
 fn saved_with_a_free_screen(rig: &mut Rig) -> String {
@@ -180,7 +180,7 @@ fn saved_with_a_free_screen(rig: &mut Rig) -> String {
     rig.s.config().to_json_string()
 }
 
-fn restarted(text: String, plugins: &str) -> Rig {
+pub(super) fn restarted(text: String, plugins: &str) -> Rig {
     let mut back = Rig::new();
     let state = back.s.opts.state_dir.clone();
     std::fs::create_dir_all(&state).unwrap();
@@ -218,7 +218,7 @@ fn a_saved_screen_whose_plugin_is_gone_restores_into_sessions() {
     let back = restarted(text, &without);
     assert_eq!(back.s.screen(), None);
     assert_eq!(back.s.tabs().len(), 3);
-    assert!(back.s.tabs().iter().all(|t| t.screen.is_none() && back.s.screen_of(t).is_none()));
+    assert!(back.s.tabs().iter().all(|t| t.memberships.iter().all(|m| m.screen.is_none()) && back.s.screen_of(t).is_none()));
     let mut titles = panes(&back);
     titles.sort();
     assert_eq!(titles, ["a", "left", "right"]);
@@ -275,7 +275,7 @@ fn old_config_without_screens_restores() {
     rig.s.start_plugins();
     assert_eq!(rig.s.screen(), None);
     assert_eq!(rig.s.order().len(), 1);
-    assert!(rig.s.tabs().iter().all(|t| t.screen.is_none()));
+    assert!(rig.s.tabs().iter().all(|t| t.memberships.iter().all(|m| m.screen.is_none())));
     let written = rig.s.config().to_json();
     assert!(written.get("screens").is_none());
     assert!(written.get("currentScreen").is_none());
@@ -341,7 +341,7 @@ fn pinned_tabs_on_free_screens_keep_their_pin_after_restart() {
     rig.s.toggle_pin("right");
     rig.s.enter_screen(None).unwrap();
     let back = restarted(rig.s.config().to_json_string(), &root);
-    let pinned: Vec<String> = back.s.tabs().iter().filter(|t| t.pinned).map(|t| back.s.title_of(&t.id)).collect();
+    let pinned: Vec<String> = back.s.tabs().iter().filter(|t| t.memberships.iter().any(|m| m.pinned)).map(|t| back.s.title_of(&t.id)).collect();
     assert_eq!(pinned, ["right", "a"]);
 }
 
@@ -381,10 +381,10 @@ async fn dragging_a_hidden_tab_into_sessions_releases_it_from_its_screen() {
     rig.s.set_plugin_enabled("desk", true);
     rig.s.settle().await;
     for id in ["right", "a"] {
-        assert_eq!(rig.t(id).screen, None, "{id}");
+        assert!(rig.t(id).memberships.iter().all(|m| m.screen.is_none()), "{id}");
         assert!(rig.s.is_open(id), "{id}");
     }
     assert!(rig.s.tree_of(Some("desk/2")).is_none());
     rig.s.touch();
-    assert!(rig.t("right").pinned);
+    assert!(rig.pinned("right"));
 }

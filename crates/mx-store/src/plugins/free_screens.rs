@@ -1,10 +1,11 @@
 use mx_core::layout::PaneNode;
-use mx_core::model::Tab;
+use mx_core::model::Membership;
 use mx_core::persist::SavedScreen;
 use mx_plugins::Permission;
 use serde_json::{Value, json};
 
 use crate::changes::Areas;
+use super::screen::Parked;
 use crate::placement::How;
 use crate::store::Store;
 
@@ -122,25 +123,37 @@ impl Store {
         if let Some(id) = screen.as_deref().filter(|id| !self.free_live(id)) {
             return Err(format!("tela livre não encontrada: {id}"));
         }
-        let from = self.screen_of(t);
-        let moving = from != screen;
-        if moving || !self.placed(t) {
-            self.drop_from_tree(tab);
-            self.rehome(tab, screen.clone());
-            if follow {
-                self.enter(screen.clone());
-            }
+        let _ = t;
+        self.shift(tab, screen.clone());
+        let placed = self.tree_of(screen.as_deref()).is_some_and(|tree| tree.has(tab));
+        if follow {
+            self.enter(screen.clone());
+        }
+        if !placed {
             self.land_on(&screen, tab);
         } else if follow {
-            self.enter(screen.clone());
             self.focused = Some(tab.to_owned());
-        }
-        if moving {
-            self.tell_layout("tab.screenChanged", json!({"tabId": tab, "from": from, "to": screen}));
         }
         self.save();
         self.mark(Areas::PANES | Areas::SIDEBAR);
         Ok(())
+    }
+
+    pub(crate) fn shift(&mut self, tab: &str, to: Option<String>) {
+        self.spell_out(tab);
+        let from = self.source_of(tab);
+        if from == to {
+            return;
+        }
+        self.drop_from_screen(&from, tab);
+        self.reseat(tab, |ms| {
+            if ms.iter().any(|m| m.screen == to) {
+                ms.retain(|m| m.screen != from);
+            } else if let Some(m) = ms.iter_mut().find(|m| m.screen == from) {
+                *m = Membership::on(to.clone());
+            }
+        });
+        self.tell_layout("tab.screenChanged", json!({"tabId": tab, "from": from, "to": to}));
     }
 
     pub fn screen_scoped(&self) -> bool {
@@ -160,7 +173,7 @@ impl Store {
         let rest: Vec<String> = self
             .tabs
             .iter()
-            .filter(|t| !t.embedded && !tabs.contains(&t.id) && self.screen_of(t) == id)
+            .filter(|t| !t.embedded && !tabs.contains(&t.id) && self.is_on(t, id.as_deref()))
             .map(|t| t.id.clone())
             .collect();
         tabs.extend(rest);
@@ -192,24 +205,6 @@ impl Store {
         self.plugin.registry.as_ref().is_none_or(|r| r.get(plugin).is_some())
     }
 
-    pub(crate) fn hidden_screen_of<'a>(&self, t: &'a Tab) -> Option<&'a str> {
-        t.screen.as_deref().filter(|id| self.is_free(id) && !self.free_live(id))
-    }
-
-    pub(crate) fn kept(&self, t: &Tab) -> bool {
-        self.placed(t) || self.hidden_screen_of(t).is_some_and(|id| self.tree_of(Some(id)).is_some_and(|tree| tree.has(&t.id)))
-    }
-
-    pub(crate) fn release_hidden(&mut self, tab: &str) {
-        if self.tab(tab).is_none_or(|t| self.hidden_screen_of(t).is_none()) {
-            return;
-        }
-        self.drop_parked(tab);
-        if let Some(t) = self.tab_mut(tab) {
-            t.screen = None;
-        }
-    }
-
     pub(crate) fn owner_active(&self, plugin: &str) -> bool {
         self.plugin.registry.as_ref().is_none_or(|r| r.get(plugin).is_some_and(|p| p.active()))
     }
@@ -228,18 +223,13 @@ impl Store {
         };
         let loose = self
             .tab(tab)
-            .is_some_and(|t| self.screen_of(t).is_none() && !self.tree_of(None).is_some_and(|tree| tree.has(tab)));
-        if loose && let Some(t) = self.tab_mut(tab) {
-            t.screen = Some(here);
-        }
-    }
-
-    fn rehome(&mut self, tab: &str, screen: Option<String>) {
-        let Some(t) = self.tab_mut(tab) else { return };
-        t.screen = screen;
-        let off_home = t.screen.is_none() && self.screen_of_id(tab).is_some();
-        if off_home && let Some(t) = self.tab_mut(tab) {
-            t.on_sessions = true;
+            .is_some_and(|t| self.screens_of(t) == [None] && !self.tree_of(None).is_some_and(|tree| tree.has(tab)));
+        if loose {
+            self.spell_out(tab);
+            self.reseat(tab, |ms| {
+                ms.retain(|m| m.screen.is_some());
+                ms.push(Membership::on(Some(here)));
+            });
         }
     }
 
@@ -248,13 +238,13 @@ impl Store {
             self.place_with(tab, How::Auto);
             return;
         }
-        let (tree, focus) = self.plugin.screens.parked.remove(screen).unwrap_or_default();
-        let tree = match tree {
+        let parked = self.plugin.screens.parked.remove(screen).unwrap_or_default();
+        let tree = match parked.tree {
             Some(t) => self.split_largest(t, tab),
             None => PaneNode::leaf(tab),
         };
-        let focus = focus.or_else(|| Some(tab.to_owned()));
-        self.plugin.screens.parked.insert(screen.clone(), (Some(tree), focus));
+        let focus = parked.focus.or_else(|| Some(tab.to_owned()));
+        self.plugin.screens.parked.insert(screen.clone(), Parked { tree: Some(tree), focus });
         self.layout_touched(screen.clone());
     }
 
@@ -263,30 +253,24 @@ impl Store {
         if self.plugin.screens.current == key {
             self.enter(None);
         }
-        let placed = self
-            .plugin
-            .screens
-            .parked
-            .remove(&key)
-            .and_then(|(tree, _)| tree)
-            .map(|t| t.order())
-            .unwrap_or_default();
+        let placed = self.plugin.screens.parked.remove(&key).and_then(|p| p.tree).map(|t| t.order()).unwrap_or_default();
         self.plugin.screens.free.retain(|f| f.id != id);
         if self.plugin.screens.last_free == key {
             self.plugin.screens.last_free = None;
         }
-        let strays: Vec<String> = self
-            .tabs
-            .iter()
-            .filter(|t| t.screen == key && !placed.contains(&t.id))
-            .map(|t| t.id.clone())
-            .collect();
-        for tab in placed.iter().chain(&strays) {
-            self.rehome(tab, None);
-            if placed.contains(tab) {
-                self.land_on(&None, tab);
+        let members: Vec<String> =
+            self.tabs.iter().filter(|t| t.memberships.iter().any(|m| m.screen == key)).map(|t| t.id.clone()).collect();
+        for tab in members {
+            let pinned = self.tab(&tab).is_some_and(|t| t.memberships.iter().any(|m| m.pinned));
+            self.reseat(&tab, |ms| ms.retain(|m| m.screen != key));
+            if self.tab(&tab).is_some_and(|t| !self.rooted(t)) {
+                self.release_hidden(&tab);
+                self.reseat(&tab, |ms| *ms = vec![Membership { screen: None, pinned }]);
+                if placed.contains(&tab) {
+                    self.land_on(&None, &tab);
+                }
+                self.tell_layout("tab.screenChanged", json!({"tabId": tab, "from": id, "to": null}));
             }
-            self.tell_layout("tab.screenChanged", json!({"tabId": tab, "from": id, "to": null}));
         }
         self.save();
         self.mark(Areas::PANES | Areas::SIDEBAR | Areas::PLUGINS);
@@ -336,8 +320,10 @@ impl Store {
         for s in saved {
             let layout = mx_core::persist::Layout { tree: s.tree.clone(), focused: s.focused, ..Default::default() };
             let parked = match mx_core::persist::restore_tree(&layout, restored) {
-                Some(mx_core::persist::RestoredLayout { tree: mx_core::persist::TreeRestore::Replace(tree), focused }) => (tree, focused),
-                _ => (None, None),
+                Some(mx_core::persist::RestoredLayout { tree: mx_core::persist::TreeRestore::Replace(tree), focused }) => {
+                    Parked { tree, focus: focused }
+                }
+                _ => Parked::default(),
             };
             self.plugin.screens.parked.insert(Some(s.id.clone()), parked);
             self.plugin.screens.free.push(FreeScreen {

@@ -28,7 +28,7 @@ pub use launcher::{Launcher, LauncherIcon};
 pub use notice::{Notice, NoticeKind, SuggestionChoice, SuggestionEnd};
 pub use sidebar::RowKey;
 pub use status::ClaudeStatus;
-pub use tab::{Tab, TabCtx, TabKind};
+pub use tab::{Membership, Tab, TabCtx, TabKind};
 pub use tint::Tint;
 pub use workspace::{Workspace, new_workspace_id};
 pub use worktree::WorktreeInfo;

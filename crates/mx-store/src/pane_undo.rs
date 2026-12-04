@@ -44,7 +44,7 @@ pub(crate) struct Undo {
 
 impl Store {
     fn snapshot(&self) -> Snapshot {
-        let pins = self.tabs.iter().map(|t| (t.id.clone(), t.pinned)).collect();
+        let pins = self.tabs.iter().map(|t| (t.id.clone(), t.pinned_on(self.screen()))).collect();
         Snapshot { tree: self.panes.clone(), focused: self.focused.clone(), hole: self.hole.clone(), pins }
     }
 
@@ -175,7 +175,7 @@ impl Store {
             }
         }
         if !stack.is_empty() {
-            self.undo.history.insert(screen, stack);
+            self.undo.history.insert(screen.clone(), stack);
         }
         self.undo.gesture = Gesture::Idle;
         let Some(Snapshot { tree, focused, hole, pins }) = found else {
@@ -183,9 +183,7 @@ impl Store {
             return false;
         };
         for (id, pinned) in pins {
-            if let Some(t) = self.tab_mut(&id) {
-                t.pinned = pinned;
-            }
+            self.set_pin(&id, screen.as_deref(), pinned);
         }
         for id in layout::order(tree.as_ref()) {
             self.wake(&id);

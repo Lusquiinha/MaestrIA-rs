@@ -17,7 +17,7 @@ fn row(a: &str, b: &str) -> PaneNode {
 }
 
 fn pin(rig: &mut Rig, id: &str) {
-    rig.tm(id).pinned = true;
+    rig.pin(id);
 }
 
 #[test]
@@ -28,7 +28,7 @@ fn n1_select_skips_the_pinned_focused_pane() {
     rig.s.select("tres");
     assert_eq!(rig.s.order(), ["fixo", "tres"]);
     assert_eq!(rig.s.focused_pane_id(), Some("tres"));
-    assert!(rig.t("fixo").pinned);
+    assert!(rig.pinned("fixo"));
 }
 
 #[test]
@@ -56,7 +56,7 @@ fn n4_dismissing_a_pinned_pane_unpins_it() {
     rig.s.set_panes(Some(row("fixo", "solto")), Some("fixo"));
     pin(&mut rig, "fixo");
     rig.s.dismiss("fixo");
-    assert!(!rig.t("fixo").pinned);
+    assert!(!rig.pinned("fixo"));
     assert!(!rig.s.is_pinned("fixo"));
 }
 
@@ -67,8 +67,8 @@ fn n5_dropping_onto_a_pinned_pane_takes_its_pin() {
     pin(&mut rig, "fixo");
     rig.s.drop_tab("tres", "fixo", PaneDrop::Replace);
     assert_eq!(rig.s.order(), ["tres", "solto"]);
-    assert!(rig.t("tres").pinned);
-    assert!(!rig.t("fixo").pinned);
+    assert!(rig.pinned("tres"));
+    assert!(!rig.pinned("fixo"));
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn n6_the_hole_left_by_a_loose_pane_is_refilled_with_its_weights() {
     assert_eq!(root.weights, [0.4, 0.6]);
     assert_eq!(root.children[0], PaneNode::leaf("outro"));
     assert_eq!(root.children[1].order(), ["a", "b"]);
-    assert!(rig.t("a").pinned && rig.t("b").pinned);
+    assert!(rig.pinned("a") && rig.pinned("b"));
 }
 
 #[test]

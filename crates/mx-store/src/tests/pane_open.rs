@@ -165,10 +165,10 @@ fn a_stale_focus_splits_the_first_pane() {
 fn split_modes_may_split_a_pinned_pane() {
     let mut rig = rig(PaneOpen::Beside, &["a", "b"]);
     rig.s.set_panes(Some(leaf("a")), Some("a"));
-    rig.tm("a").pinned = true;
+    rig.pin("a");
     open(&mut rig, "b");
     assert_eq!(rig.s.panes(), Some(&pair(Axis::Row, "a", "b")));
-    assert!(rig.t("a").pinned);
+    assert!(rig.pinned("a"));
 }
 
 #[test]
@@ -220,7 +220,7 @@ fn cycling_sessions_still_replaces() {
 fn replace_keeps_the_pinned_pane_and_swaps_the_loose_one() {
     let mut rig = rig(PaneOpen::Replace, &["fixo", "solto", "tres"]);
     rig.s.set_panes(Some(pair(Axis::Row, "fixo", "solto")), Some("fixo"));
-    rig.tm("fixo").pinned = true;
+    rig.pin("fixo");
     open(&mut rig, "tres");
     assert_eq!(rig.s.order(), ["fixo", "tres"]);
 }
@@ -229,7 +229,7 @@ fn replace_keeps_the_pinned_pane_and_swaps_the_loose_one() {
 fn replace_with_every_pane_pinned_still_adds_one_to_the_right_without_a_size() {
     let mut rig = rig(PaneOpen::Replace, &["fixo", "novo"]);
     rig.s.set_panes(Some(leaf("fixo")), Some("fixo"));
-    rig.tm("fixo").pinned = true;
+    rig.pin("fixo");
     open(&mut rig, "novo");
     assert_eq!(rig.s.panes(), Some(&pair(Axis::Row, "fixo", "novo")));
 }
@@ -240,8 +240,8 @@ fn every_pane_pinned_splits_the_largest_by_its_shape() {
     rig.s.set_pane_area(1000., 1200.);
     let tree = PaneNode::split(Axis::Row, vec![leaf("a"), leaf("b")], vec![0.3, 0.7]);
     rig.s.set_panes(Some(tree), Some("a"));
-    rig.tm("a").pinned = true;
-    rig.tm("b").pinned = true;
+    rig.pin("a");
+    rig.pin("b");
     open(&mut rig, "novo");
     let right = pair(Axis::Column, "b", "novo");
     assert_eq!(rig.s.panes(), Some(&PaneNode::split(Axis::Row, vec![leaf("a"), right], vec![0.3, 0.7])));
@@ -252,7 +252,7 @@ fn replace_refills_the_hole_a_loose_pane_left() {
     let mut rig = rig(PaneOpen::Replace, &["fixo", "solto", "novo"]);
     let tree = PaneNode::split(Axis::Row, vec![leaf("fixo"), leaf("solto")], vec![0.3, 0.7]);
     rig.s.set_panes(Some(tree), Some("solto"));
-    rig.tm("fixo").pinned = true;
+    rig.pin("fixo");
     rig.s.dismiss("solto");
     open(&mut rig, "novo");
     assert_eq!(rig.s.panes(), Some(&PaneNode::split(Axis::Row, vec![leaf("fixo"), leaf("novo")], vec![0.3, 0.7])));

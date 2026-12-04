@@ -4,7 +4,7 @@ use chrono::{Local, TimeZone};
 use mx_core::json::Obj;
 use mx_core::layout::{Axis, PaneNode};
 use mx_core::model::sidebar::{RowKey, folders_of, sidebar_rows};
-use mx_core::model::{FeatureOrHotfix, FeatureOrHotfixKind, Folder, Workspace};
+use mx_core::model::{FeatureOrHotfix, FeatureOrHotfixKind, Folder, Membership, Workspace};
 use mx_core::persist::*;
 use mx_core::text::Time;
 use serde_json::{Value, json};
@@ -524,7 +524,7 @@ fn pane_entries_read_legacy_keys_and_kinds() {
     assert_eq!(e.touched, ["/a"]);
     assert_eq!(e.plans.len(), 1);
     assert_eq!(e.suggestions.len(), 1);
-    assert!(e.done && !e.pinned);
+    assert!(e.done && e.memberships.is_empty());
     assert_eq!(e.group.as_deref(), Some("gp1"));
     let reader = PaneEntry::parse(&obj(json!({"kind": "reader", "cwd": "/r"})), now());
     assert_eq!(reader.doc, None);
@@ -621,6 +621,16 @@ fn free_screens_and_the_current_one_round_trip() {
 #[test]
 fn a_pane_remembers_its_screen() {
     let e = PaneEntry::parse(&obj(json!({"kind": "claude", "cwd": "/x", "screen": "desk/2"})), now());
-    assert_eq!(e.screen.as_deref(), Some("desk/2"));
-    assert_eq!(PaneEntry::parse(&obj(json!({"kind": "claude"})), now()).screen, None);
+    assert_eq!(e.memberships, [Membership::on(Some("desk/2".into()))]);
+    assert!(PaneEntry::parse(&obj(json!({"kind": "claude"})), now()).memberships.is_empty());
+    let pinned = PaneEntry::parse(&obj(json!({"kind": "claude", "pinned": true})), now());
+    assert_eq!(pinned.memberships, [Membership { screen: None, pinned: true }]);
+}
+
+#[test]
+fn a_pane_remembers_every_screen_it_is_on() {
+    let raw = json!({"kind": "claude", "screen": "desk/2", "pinned": true,
+        "screens": [{"id": "desk/2"}, {"id": null, "pinned": true}, {"id": 3}, "x"]});
+    let e = PaneEntry::parse(&obj(raw), now());
+    assert_eq!(e.memberships, [Membership::on(Some("desk/2".into())), Membership { screen: None, pinned: true }]);
 }

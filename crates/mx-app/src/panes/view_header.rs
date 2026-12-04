@@ -46,7 +46,7 @@ impl ViewHeader {
         let v = store.plugin_view(id)?;
         let info = store.plugins().and_then(|r| r.get(&v.plugin_id));
         let manifest = info.as_ref().and_then(|p| p.manifest.clone());
-        let screen = store.home_screen_of(id).map(|_| !t.on_sessions);
+        let screen = store.view_releasable(id);
         Some(ViewHeader {
             id: id.to_owned(),
             title: store.title(t),
@@ -57,7 +57,7 @@ impl ViewHeader {
             hotkey: t.hotkey.as_deref().map(mx_store::hotkey_label),
             settings: manifest.is_some_and(|m| !m.settings.is_empty()),
             screen,
-            pinned: (t.pinned || store.pane_count() > 1).then_some(t.pinned),
+            pinned: (store.is_pinned(id) || store.pane_count() > 1).then_some(store.is_pinned(id)),
             dim: show_focus && !focused,
             grab: store.pane_count() >= 2 && store.zoomed().is_none(),
             lifted: false,

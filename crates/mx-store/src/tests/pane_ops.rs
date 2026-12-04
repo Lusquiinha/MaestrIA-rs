@@ -45,22 +45,22 @@ fn dropping_a_pane_below_another_keeps_the_untouched_column_width() {
 fn a_swap_keeps_each_pane_with_its_own_pin() {
     let mut rig = rig(&["fixo", "solto"]);
     rig.s.set_panes(Some(row(&["fixo", "solto"])), Some("solto"));
-    rig.tm("fixo").pinned = true;
+    rig.pin("fixo");
     rig.s.drop_tab("solto", "fixo", PaneDrop::Swap);
     assert_eq!(rig.s.order(), ["solto", "fixo"]);
-    assert!(rig.t("fixo").pinned);
-    assert!(!rig.t("solto").pinned);
+    assert!(rig.pinned("fixo"));
+    assert!(!rig.pinned("solto"));
 }
 
 #[test]
 fn a_swap_from_outside_the_tree_replaces_like_before() {
     let mut rig = rig(&["fixo", "solto", "fora"]);
     rig.s.set_panes(Some(row(&["fixo", "solto"])), Some("solto"));
-    rig.tm("fixo").pinned = true;
+    rig.pin("fixo");
     rig.s.drop_tab("fora", "fixo", PaneDrop::Swap);
     assert_eq!(rig.s.order(), ["fora", "solto"]);
-    assert!(rig.t("fora").pinned);
-    assert!(!rig.t("fixo").pinned);
+    assert!(rig.pinned("fora"));
+    assert!(!rig.pinned("fixo"));
     assert!(rig.s.has_tab("fixo"));
 }
 

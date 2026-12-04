@@ -49,14 +49,14 @@ fn a_dismissed_pane_can_come_back_with_its_weights() {
 fn undoing_a_center_drop_gives_the_pin_back() {
     let mut rig = rig(&["fixo", "solto", "fora"]);
     rig.s.set_panes(Some(row(&["fixo", "solto"])), Some("solto"));
-    rig.tm("fixo").pinned = true;
+    rig.pin("fixo");
     rig.s.drop_tab("fora", "fixo", PaneDrop::Replace);
-    assert!(rig.t("fora").pinned);
+    assert!(rig.pinned("fora"));
     assert_eq!(rig.s.banner(), Some("fixo saiu da tela"));
     rig.s.undo_panes();
     assert_eq!(rig.s.order(), ["fixo", "solto"]);
-    assert!(rig.t("fixo").pinned);
-    assert!(!rig.t("fora").pinned);
+    assert!(rig.pinned("fixo"));
+    assert!(!rig.pinned("fora"));
     assert_eq!(rig.s.focused_pane_id(), Some("solto"));
 }
 

@@ -101,7 +101,7 @@ impl Store {
             Value::Null => None,
             raw => Some(self.tree_from_wire(raw, &mut HashSet::new())?),
         };
-        if let Some(stray) = tree.as_ref().and_then(|t| t.order().into_iter().find(|id| self.screen_of_id(id) != screen)) {
+        if let Some(stray) = tree.as_ref().and_then(|t| t.order().into_iter().find(|id| !self.tab(id).is_some_and(|t| self.is_on(t, screen.as_deref())))) {
             return Err(RpcError::invalid(format!("a aba \"{stray}\" não é dessa tela; mova-a antes com tab.moveToScreen")));
         }
         for id in tree.as_ref().map(PaneNode::order).unwrap_or_default() {
@@ -116,7 +116,7 @@ impl Store {
             self.tracked(|s| s.set_panes(tree.clone(), focus.as_deref()));
         } else {
             let focus = keep(self.focus_of(screen.as_deref()));
-            self.plugin.screens.parked.insert(screen.clone(), (tree, focus));
+            self.plugin.screens.parked.insert(screen.clone(), super::screen::Parked { tree, focus });
             self.layout_touched(screen);
         }
         self.save();

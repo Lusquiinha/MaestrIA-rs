@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use crate::json::{Obj, get_num, get_str, is_true, strings};
 use crate::layout::{self, PaneNode};
-use crate::model::{Doc, PlanNote, Setup, SuggestedTask, Tint};
+use crate::model::{Doc, Membership, PlanNote, Setup, SuggestedTask, Tint};
 use crate::persist::config::Layout;
 use crate::text::Time;
 
@@ -47,10 +47,9 @@ pub struct PaneEntry {
     pub plans: Vec<PlanNote>,
     pub suggestions: Vec<SuggestedTask>,
     pub done: bool,
-    pub pinned: bool,
     pub in_active_tray: bool,
     pub hotkey: Option<String>,
-    pub screen: Option<String>,
+    pub memberships: Vec<Membership>,
     pub tab_id: Option<String>,
 }
 
@@ -97,10 +96,9 @@ impl PaneEntry {
                 .filter_map(|t| SuggestedTask::from_json(t, now))
                 .collect(),
             done: is_true(pane, "done"),
-            pinned: is_true(pane, "pinned"),
             in_active_tray: is_true(pane, "activeTray"),
             hotkey: owned("hotkey"),
-            screen: owned("screen"),
+            memberships: Membership::list_in(pane),
             tab_id: owned("tabId"),
         }
     }

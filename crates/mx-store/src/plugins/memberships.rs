@@ -1,0 +1,127 @@
+use mx_core::model::{Membership, Tab};
+use serde_json::json;
+
+use crate::store::Store;
+
+impl Store {
+    pub(crate) fn screen_live(&self, screen: Option<&str>) -> bool {
+        screen.is_none_or(|id| self.free_live(id) || self.has_screen(id))
+    }
+
+    fn home_of(&self, t: &Tab) -> Option<String> {
+        let id = self.view_plugin_of(&t.id).or(t.owner.as_deref())?;
+        self.has_screen(id).then(|| id.to_owned())
+    }
+
+    pub(crate) fn rooted(&self, t: &Tab) -> bool {
+        t.memberships.iter().any(|m| self.screen_live(m.screen.as_deref()))
+    }
+
+    pub fn screens_of(&self, t: &Tab) -> Vec<Option<String>> {
+        let mut out: Vec<Option<String>> = Vec::new();
+        for m in t.memberships.iter().filter(|m| self.screen_live(m.screen.as_deref())) {
+            if !out.contains(&m.screen) {
+                out.push(m.screen.clone());
+            }
+        }
+        if out.is_empty() {
+            out.push(self.home_of(t));
+        }
+        out
+    }
+
+    pub fn screen_of(&self, t: &Tab) -> Option<String> {
+        self.screens_of(t).swap_remove(0)
+    }
+
+    pub fn is_on(&self, t: &Tab, screen: Option<&str>) -> bool {
+        self.screens_of(t).iter().any(|s| s.as_deref() == screen)
+    }
+
+    pub(crate) fn screens_of_id(&self, tab: &str) -> Vec<Option<String>> {
+        self.tab(tab).map(|t| self.screens_of(t)).unwrap_or_default()
+    }
+
+    pub(crate) fn screen_of_id(&self, tab: &str) -> Option<String> {
+        self.tab(tab).and_then(|t| self.screen_of(t))
+    }
+
+    pub(crate) fn here(&self, t: &Tab) -> bool {
+        self.is_on(t, self.screen())
+    }
+
+    pub(crate) fn here_id(&self, tab: &str) -> bool {
+        self.tab(tab).is_some_and(|t| self.here(t))
+    }
+
+    pub(crate) fn source_of(&self, tab: &str) -> Option<String> {
+        if self.here_id(tab) { self.screen().map(str::to_owned) } else { self.screen_of_id(tab) }
+    }
+
+    pub(crate) fn release_hidden(&mut self, tab: &str) {
+        let Some(t) = self.tab(tab).filter(|t| !t.memberships.is_empty() && !self.rooted(t)) else {
+            return;
+        };
+        let hidden: Vec<Option<String>> = t.memberships.iter().map(|m| m.screen.clone()).collect();
+        let pinned = t.memberships.iter().any(|m| m.pinned);
+        let home = self.home_of(t);
+        for screen in &hidden {
+            self.drop_from_screen(screen, tab);
+        }
+        if let Some(t) = self.tab_mut(tab) {
+            t.memberships = vec![Membership { screen: home, pinned }];
+        }
+    }
+
+    pub(crate) fn spell_out(&mut self, tab: &str) {
+        self.release_hidden(tab);
+        let Some(t) = self.tab(tab).filter(|t| t.memberships.is_empty()) else { return };
+        let home = self.home_of(t);
+        if let Some(t) = self.tab_mut(tab) {
+            t.memberships.push(Membership::on(home));
+        }
+    }
+
+    pub(crate) fn reseat(&mut self, tab: &str, edit: impl FnOnce(&mut Vec<Membership>)) {
+        let before = self.screens_of_id(tab);
+        let Some(t) = self.tab_mut(tab) else { return };
+        edit(&mut t.memberships);
+        let after = self.screens_of_id(tab);
+        if after != before {
+            self.tell_layout("tab.screensChanged", json!({"tabId": tab, "screens": after}));
+        }
+    }
+
+    pub(crate) fn set_pin(&mut self, tab: &str, screen: Option<&str>, on: bool) {
+        if self.tab(tab).is_none_or(|t| t.pinned_on(screen) == on) {
+            return;
+        }
+        if on {
+            self.spell_out(tab);
+        }
+        let Some(t) = self.tab_mut(tab) else { return };
+        match t.memberships.iter_mut().find(|m| m.screen.as_deref() == screen) {
+            Some(m) => m.pinned = on,
+            None if on => t.memberships.push(Membership { screen: screen.map(str::to_owned), pinned: true }),
+            None => {}
+        }
+    }
+
+    pub(crate) fn kept(&self, t: &Tab) -> bool {
+        self.panes.as_ref().is_some_and(|p| p.has(&t.id))
+            || self.plugin.screens.parked.values().any(|p| p.tree.as_ref().is_some_and(|tree| tree.has(&t.id)))
+    }
+
+    pub(crate) fn unpin_stale(&mut self) {
+        let stale: Vec<(String, Option<String>)> = self
+            .tabs
+            .iter()
+            .flat_map(|t| t.memberships.iter().filter(|m| m.pinned).map(move |m| (t, m.screen.clone())))
+            .filter(|(t, screen)| !self.tree_of(screen.as_deref()).is_some_and(|tree| tree.has(&t.id)))
+            .map(|(t, screen)| (t.id.clone(), screen))
+            .collect();
+        for (tab, screen) in stale {
+            self.set_pin(&tab, screen.as_deref(), false);
+        }
+    }
+}
