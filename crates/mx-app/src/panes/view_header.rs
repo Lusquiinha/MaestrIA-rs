@@ -119,7 +119,7 @@ impl ViewHeader {
             buttons.push(self.store_button(mx, host, "pin", icon(glyph, 16., color).into_any_element(), tooltip, |s, id| s.toggle_pin(id)));
         }
         buttons.push(self.store_button(mx, host, "close", icon(Icon::CloseRounded, 16., faint).into_any_element(), "Fechar esta janela", |s, id| {
-            s.close_tab(id);
+            s.close_pane(id);
         }));
         let lead = plugin_glyph(self.icon.as_deref(), self.dir.as_deref(), 17., mx.fg_dim);
         let fade = if self.dim { 0.55 } else { 1. };

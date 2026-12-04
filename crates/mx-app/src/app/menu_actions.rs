@@ -95,6 +95,8 @@ pub fn run(target: &Target, action: A, window: &mut Window, cx: &mut App) {
         }
         Target::Group(id) => group(id, action, window, cx),
         Target::Panel(id) => crate::app::panel_actions::run(id, action, window, cx),
+        Target::Pane(id) if action == A::Close => ui::act(cx, |s| s.close_pane(id)),
+        Target::Pane(id) => crate::app::panel_actions::run(id, action, window, cx),
         Target::FooterAdd => match action {
             A::AddFolder => dialogs::add_folder(window, cx),
             A::ImportWorkspace => dialogs::pick_code_workspace(|path, cx| ui::act(cx, |s| s.import_workspace(&path)), cx),

@@ -19,6 +19,7 @@ mod plugin_live;
 mod plugin_layout;
 mod plugin_screen;
 mod free_screens;
+mod replicate;
 #[cfg(unix)]
 mod plugin_tools;
 mod plugins;

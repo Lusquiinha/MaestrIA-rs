@@ -20,6 +20,7 @@ pub enum Target {
     Worktrees(String),
     Worktree { root: String, path: String },
     Panel(String),
+    Pane(String),
     FooterAdd,
     Filter,
 }
@@ -194,7 +195,7 @@ pub fn entries(store: &Store, target: &Target) -> Vec<MenuEntry<MenuAction>> {
             .feature_by_id(id)
             .map(|f| builders::feature_menu(&ls, f.kind, f.folder_root == store.loose().root, theme_tint(f.tint)))
             .unwrap_or_default(),
-        Target::Panel(id) => store.tab(id).map(|t| panel::panel_menu(&panel_spec(store, t))).unwrap_or_default(),
+        Target::Panel(id) | Target::Pane(id) => store.tab(id).map(|t| panel::panel_menu(&panel_spec(store, t))).unwrap_or_default(),
         Target::Folder { root, within } => {
             let Some(f) = store.find_folder(root) else { return Vec::new() };
             let trees = store.worktrees_of(root);

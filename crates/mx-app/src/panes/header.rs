@@ -428,7 +428,7 @@ fn more_button(mx: &Mx, tab: &str) -> AnyElement {
         .tooltip(tip("Mais"))
         .on_click(move |ev, _, cx: &mut App| {
             cx.stop_propagation();
-            crate::app::panel_actions::open_panel_menu(&tab, ev.position(), cx);
+            crate::app::panel_actions::open_pane_menu(&tab, ev.position(), cx);
         })
         .child(icon(Icon::MoreHoriz, 16., mx.fg_faint))
         .into_any_element()

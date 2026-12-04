@@ -50,7 +50,7 @@ impl Ctx<'_> {
     }
 
     pub fn in_scope(&self, t: &Tab) -> bool {
-        self.scope.as_ref().is_none_or(|here| self.store.screen_of(t) == *here)
+        self.scope.as_ref().is_none_or(|here| self.store.is_on(t, here.as_deref()))
     }
 
     fn visible(&self, t: &Tab) -> bool {

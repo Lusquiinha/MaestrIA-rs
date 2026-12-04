@@ -25,6 +25,8 @@ pub mod update_confirm;
 pub mod window_frame;
 
 #[cfg(test)]
+mod close_tests;
+#[cfg(test)]
 mod mouse_tests;
 
 use std::borrow::Cow;

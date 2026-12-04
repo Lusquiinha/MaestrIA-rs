@@ -116,14 +116,18 @@ impl Store {
         Ok(())
     }
 
-    pub fn move_to_screen(&mut self, tab: &str, screen: Option<String>, follow: bool) -> Result<(), String> {
-        let Some(t) = self.tab(tab).filter(|t| !t.embedded) else {
+    fn check_target(&self, tab: &str, screen: Option<&str>) -> Result<(), String> {
+        if self.tab(tab).is_none_or(|t| t.embedded) {
             return Err(format!("aba não encontrada: {tab}"));
-        };
-        if let Some(id) = screen.as_deref().filter(|id| !self.free_live(id)) {
-            return Err(format!("tela livre não encontrada: {id}"));
         }
-        let _ = t;
+        match screen.filter(|id| !self.free_live(id)) {
+            Some(id) => Err(format!("tela livre não encontrada: {id}")),
+            None => Ok(()),
+        }
+    }
+
+    pub fn move_to_screen(&mut self, tab: &str, screen: Option<String>, follow: bool) -> Result<(), String> {
+        self.check_target(tab, screen.as_deref())?;
         self.shift(tab, screen.clone());
         let placed = self.tree_of(screen.as_deref()).is_some_and(|tree| tree.has(tab));
         if follow {
@@ -134,6 +138,37 @@ impl Store {
         } else if follow {
             self.focused = Some(tab.to_owned());
         }
+        self.save();
+        self.mark(Areas::PANES | Areas::SIDEBAR);
+        Ok(())
+    }
+
+    pub fn add_to_screen(&mut self, tab: &str, screen: Option<String>) -> Result<(), String> {
+        self.check_target(tab, screen.as_deref())?;
+        self.join(tab, &screen);
+        if !self.tree_of(screen.as_deref()).is_some_and(|tree| tree.has(tab)) {
+            self.land_on(&screen, tab);
+        }
+        self.save();
+        self.mark(Areas::PANES | Areas::SIDEBAR);
+        Ok(())
+    }
+
+    pub fn remove_from_screen(&mut self, tab: &str, screen: Option<String>) -> Result<(), String> {
+        let Some(t) = self.tab(tab).filter(|t| !t.embedded) else {
+            return Err(format!("aba não encontrada: {tab}"));
+        };
+        if !self.screen_live(screen.as_deref()) {
+            return Err(format!("tela não encontrada: {}", screen.unwrap_or_default()));
+        }
+        let screens = self.screens_of(t);
+        if !screens.contains(&screen) {
+            return Ok(());
+        }
+        if screens.len() == 1 {
+            return Err("é a única tela da aba; para fechar use tab.close".into());
+        }
+        self.leave(tab, &screen);
         self.save();
         self.mark(Areas::PANES | Areas::SIDEBAR);
         Ok(())

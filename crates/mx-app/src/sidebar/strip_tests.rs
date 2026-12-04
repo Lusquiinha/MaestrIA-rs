@@ -74,6 +74,16 @@ fn a_scoped_free_screen_lists_only_its_own_tabs(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_scoped_screen_lists_a_replicated_tab_too(cx: &mut TestAppContext) {
+    let (tabs, cx) = mount(cx, |s| {
+        let here = s.tabs()[0].id.clone();
+        s.add_to_screen(&here, Some("desk/2".into())).unwrap();
+        s.enter_screen(Some("desk/2".into())).unwrap();
+    });
+    assert_eq!(rows(cx, &tabs), [tabs.here.clone(), tabs.away.clone()]);
+}
+
+#[gpui::test]
 fn an_unscoped_free_screen_lists_every_screen(cx: &mut TestAppContext) {
     let (tabs, cx) = mount(cx, |s| {
         s.enter_screen(Some("desk/2".into())).unwrap();

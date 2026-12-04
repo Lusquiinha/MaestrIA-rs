@@ -8,6 +8,10 @@ pub fn open_panel_menu(tab: &str, at: Point<Pixels>, cx: &mut App) {
     menus::open_at(Target::Panel(tab.to_owned()), at, cx);
 }
 
+pub fn open_pane_menu(tab: &str, at: Point<Pixels>, cx: &mut App) {
+    menus::open_at(Target::Pane(tab.to_owned()), at, cx);
+}
+
 pub fn done_banner(title: &str, dropped: usize) -> String {
     format!("{title}: concluída — {dropped} passo(s) da fila foram descartados")
 }

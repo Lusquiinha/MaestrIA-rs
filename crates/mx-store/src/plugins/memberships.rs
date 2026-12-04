@@ -1,6 +1,7 @@
 use mx_core::model::{Membership, Tab};
 use serde_json::json;
 
+use crate::changes::Areas;
 use crate::store::Store;
 
 impl Store {
@@ -90,6 +91,33 @@ impl Store {
         if after != before {
             self.tell_layout("tab.screensChanged", json!({"tabId": tab, "screens": after}));
         }
+    }
+
+    pub(crate) fn join(&mut self, tab: &str, screen: &Option<String>) {
+        self.spell_out(tab);
+        if self.tab(tab).is_some_and(|t| !t.memberships.iter().any(|m| m.screen == *screen)) {
+            self.reseat(tab, |ms| ms.push(Membership::on(screen.clone())));
+        }
+    }
+
+    pub(crate) fn leave(&mut self, tab: &str, screen: &Option<String>) {
+        self.spell_out(tab);
+        self.drop_from_screen(screen, tab);
+        self.reseat(tab, |ms| ms.retain(|m| m.screen != *screen));
+    }
+
+    pub(crate) fn shared_here(&self, tab: &str) -> bool {
+        self.tab(tab).is_some_and(|t| self.here(t) && self.screens_of(t).len() > 1)
+    }
+
+    pub(crate) fn leave_here(&mut self, tab: &str) {
+        let here = self.plugin.screens.current.clone();
+        self.tracked(|s| {
+            s.leave(tab, &here);
+            s.left_screen(tab);
+        });
+        self.save();
+        self.mark(Areas::PANES | Areas::SIDEBAR);
     }
 
     pub(crate) fn set_pin(&mut self, tab: &str, screen: Option<&str>, on: bool) {

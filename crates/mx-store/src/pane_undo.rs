@@ -182,6 +182,9 @@ impl Store {
             self.show_banner(NOTHING_TO_UNDO);
             return false;
         };
+        for id in layout::order(tree.as_ref()) {
+            self.join(&id, &screen);
+        }
         for (id, pinned) in pins {
             self.set_pin(&id, screen.as_deref(), pinned);
         }

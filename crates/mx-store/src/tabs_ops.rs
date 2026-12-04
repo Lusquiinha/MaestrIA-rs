@@ -29,6 +29,10 @@ impl Store {
         if !self.is_open(id) {
             return;
         }
+        if self.shared_here(id) {
+            self.leave_here(id);
+            return;
+        }
         self.tracked(|s| {
             s.drop_from_tree(id);
             s.left_screen(id);
@@ -75,9 +79,17 @@ impl Store {
         Some(tab)
     }
 
+    pub fn close_pane(&mut self, id: &str) {
+        if self.shared_here(id) {
+            self.leave_here(id);
+        } else {
+            self.close_tab(id);
+        }
+    }
+
     pub fn close_focused(&mut self) {
         if let Some(id) = self.focused_tab_id() {
-            self.close_tab(&id);
+            self.close_pane(&id);
         }
     }
 

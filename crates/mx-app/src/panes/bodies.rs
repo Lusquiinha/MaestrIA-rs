@@ -42,7 +42,7 @@ fn reader_actions(host: &Entity<StoreHost>, tab: &str) -> ReaderActions {
         toggle_pin: Some(Rc::new(move |_, cx| update_store(&pin_host, cx, |s| s.toggle_pin(&pin_tab)))),
         close: Some(Rc::new(move |_, cx| {
             update_store(&close_host, cx, |s| {
-                s.close_tab(&close_tab);
+                s.close_pane(&close_tab);
             })
         })),
     }
@@ -214,7 +214,7 @@ fn setup_actions(host: &Entity<StoreHost>, tab: &str) -> SetupActions {
         open_in_editor: path(|s, p| s.open_in_editor(p)),
         reveal: path(|s, p| s.reveal_file(p)),
         close: on_tab(|s, t| {
-            s.close_tab(t);
+            s.close_pane(t);
         }),
         toggle_pin: on_tab(|s, t| s.toggle_pin(t)),
         changed: Some(Rc::new(move |setup: MxSetup, _, cx| {
