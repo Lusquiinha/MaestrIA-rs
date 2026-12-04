@@ -1,0 +1,196 @@
+{
+  "id": "maestria.desktops",
+  "name": "Desktops",
+  "version": "1.0.0",
+  "description": "Desktops como os do Hyprland: o 1 é a tela de sessões de sempre e do 2 ao 9 são telas livres que só existem enquanto têm abas (ou você está nelas). Ctrl+Alt+N vai para o desktop N, Ctrl+Alt+Shift+N manda a aba em foco para ele sem seguir, Ctrl+Alt+PgDn/PgUp passa para o próximo ou anterior e Ctrl+Alt+` volta ao anterior. A lateral de sessões mostra só as abas do desktop atual, com um seletor no topo que avisa onde há um claude esperando você.",
+  "icon": "icons/desktops.svg",
+  "maestria": "3.10.0",
+  "main": {
+    "linux-x64": [
+      "bin/linux-x64/desktops"
+    ],
+    "linux-arm64": [
+      "bin/linux-arm64/desktops"
+    ],
+    "darwin-x64": [
+      "bin/darwin-x64/desktops"
+    ],
+    "darwin-arm64": [
+      "bin/darwin-arm64/desktops"
+    ],
+    "windows-x64": [
+      "bin/windows-x64/desktops.exe"
+    ]
+  },
+  "activationEvents": [
+    "onStartup"
+  ],
+  "permissions": [
+    "layout"
+  ],
+  "contributes": {
+    "sidebar": true,
+    "commands": [
+      {
+        "id": "goto",
+        "title": "desktops: ir para o desktop"
+      },
+      {
+        "id": "send",
+        "title": "desktops: mandar a aba para o desktop"
+      },
+      {
+        "id": "next",
+        "title": "desktops: próximo desktop"
+      },
+      {
+        "id": "prev",
+        "title": "desktops: desktop anterior"
+      },
+      {
+        "id": "last",
+        "title": "desktops: voltar ao desktop anterior"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "goto",
+        "key": "ctrl+alt+1",
+        "args": {
+          "n": 1
+        }
+      },
+      {
+        "command": "goto",
+        "key": "ctrl+alt+2",
+        "args": {
+          "n": 2
+        }
+      },
+      {
+        "command": "goto",
+        "key": "ctrl+alt+3",
+        "args": {
+          "n": 3
+        }
+      },
+      {
+        "command": "goto",
+        "key": "ctrl+alt+4",
+        "args": {
+          "n": 4
+        }
+      },
+      {
+        "command": "goto",
+        "key": "ctrl+alt+5",
+        "args": {
+          "n": 5
+        }
+      },
+      {
+        "command": "goto",
+        "key": "ctrl+alt+6",
+        "args": {
+          "n": 6
+        }
+      },
+      {
+        "command": "goto",
+        "key": "ctrl+alt+7",
+        "args": {
+          "n": 7
+        }
+      },
+      {
+        "command": "goto",
+        "key": "ctrl+alt+8",
+        "args": {
+          "n": 8
+        }
+      },
+      {
+        "command": "goto",
+        "key": "ctrl+alt+9",
+        "args": {
+          "n": 9
+        }
+      },
+      {
+        "command": "send",
+        "key": "ctrl+alt+shift+1",
+        "args": {
+          "n": 1
+        }
+      },
+      {
+        "command": "send",
+        "key": "ctrl+alt+shift+2",
+        "args": {
+          "n": 2
+        }
+      },
+      {
+        "command": "send",
+        "key": "ctrl+alt+shift+3",
+        "args": {
+          "n": 3
+        }
+      },
+      {
+        "command": "send",
+        "key": "ctrl+alt+shift+4",
+        "args": {
+          "n": 4
+        }
+      },
+      {
+        "command": "send",
+        "key": "ctrl+alt+shift+5",
+        "args": {
+          "n": 5
+        }
+      },
+      {
+        "command": "send",
+        "key": "ctrl+alt+shift+6",
+        "args": {
+          "n": 6
+        }
+      },
+      {
+        "command": "send",
+        "key": "ctrl+alt+shift+7",
+        "args": {
+          "n": 7
+        }
+      },
+      {
+        "command": "send",
+        "key": "ctrl+alt+shift+8",
+        "args": {
+          "n": 8
+        }
+      },
+      {
+        "command": "send",
+        "key": "ctrl+alt+shift+9",
+        "args": {
+          "n": 9
+        }
+      },
+      {
+        "command": "next",
+        "key": "ctrl+alt+pagedown"
+      },
+      {
+        "command": "prev",
+        "key": "ctrl+alt+pageup"
+      },
+      {
+        "command": "last",
+        "key": "ctrl+alt+`"
+      }
+    ]
+  }
+}

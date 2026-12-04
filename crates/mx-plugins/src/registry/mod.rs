@@ -17,7 +17,7 @@ pub use lifecycle::{CAPABILITIES, MAESTRIA_VERSION, TOOL_TIMEOUT};
 
 use crate::catalog::PluginOrigin;
 use crate::chord::KeyPress;
-use crate::manifest::{PluginCommand, PluginManifest};
+use crate::manifest::{PluginCommand, PluginKeybinding, PluginManifest};
 use crate::process::Connection;
 use crate::rpc::PluginCalls;
 use crate::state::{LOG_CAP, PluginInfo, PluginState, log_line};
@@ -253,6 +253,15 @@ impl Plugins {
             .iter()
             .filter(|e| e.active())
             .flat_map(|e| e.manifest.as_ref().map(|m| m.commands.clone()).unwrap_or_default())
+            .collect()
+    }
+
+    pub fn keybindings(&self) -> Vec<PluginKeybinding> {
+        self.reg()
+            .all
+            .iter()
+            .filter(|e| e.active())
+            .flat_map(|e| e.manifest.as_ref().map(|m| m.keybindings.clone()).unwrap_or_default())
             .collect()
     }
 

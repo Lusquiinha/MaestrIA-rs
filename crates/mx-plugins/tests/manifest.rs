@@ -198,14 +198,14 @@ fn dead_e(meta: bool, alt: bool) -> KeyPress {
 
 #[test]
 fn a_dead_key_matches_the_chord_by_physical_position_when_modifiers_match() {
-    let chord = Chord { key: Key::Char('e'), meta: true, alt: true, control: false, shift: false };
+    let chord = Chord { key: Key::Char('e'), meta: true, alt: true, control: false, shift: false, sup: false };
     assert!(!chord.accepts(&dead_e(true, true)));
     assert!(chord.hits(&dead_e(true, true)));
 }
 
 #[test]
 fn the_physical_fallback_needs_exactly_the_same_modifiers() {
-    let chord = Chord { key: Key::Char('e'), meta: true, alt: true, control: false, shift: false };
+    let chord = Chord { key: Key::Char('e'), meta: true, alt: true, control: false, shift: false, sup: false };
     assert!(!chord.hits(&dead_e(true, false)));
 }
 
@@ -555,4 +555,100 @@ fn new_permissions_parse() {
     assert!(m.allows(Permission::Layout));
     assert!(m.allows(Permission::TerminalRead));
     assert!(m.allows(Permission::AppControl));
+}
+
+#[test]
+fn super_is_not_rewritten_on_linux() {
+    let linux = Chord::parse("super+1").unwrap().for_host(true);
+    assert!(linux.sup && !linux.meta && !linux.control && !linux.shift);
+    assert_eq!(linux.label(true), "Super+1");
+    assert_eq!(linux.rejection(true), None);
+    let super_1 = KeyPress { key: Key::Char('1'), physical: None, meta: true, control: false, alt: false, shift: false };
+    assert!(linux.hits(&super_1));
+    assert!(!Chord::parse("meta+1").unwrap().for_host(true).hits(&super_1));
+    let mac = Chord::parse("super+1").unwrap().for_host(false);
+    assert_eq!(mac, Chord::parse("meta+1").unwrap());
+    assert_eq!(mac.label(false), "⌘1");
+}
+
+#[test]
+fn abnt2_shift_digit_hits_by_physical_key() {
+    let shift_1 = KeyPress { key: Key::Char('!'), physical: Some(0x1e), meta: false, control: true, alt: true, shift: true };
+    assert!(Chord::parse("ctrl+alt+shift+1").unwrap().hits(&shift_1));
+    assert!(!Chord::parse("ctrl+alt+1").unwrap().hits(&shift_1));
+}
+
+fn bound(keybindings: Value) -> Value {
+    base(json!({"main": ["node", "m.js"], "contributes": {
+        "commands": [
+            {"id": "next", "title": "Próximo", "key": "ctrl+alt+pagedown"},
+            {"id": "goto", "title": "Ir"}
+        ],
+        "keybindings": keybindings
+    }}))
+}
+
+#[test]
+fn keybindings_carry_args_and_title_and_number_their_ids_per_command() {
+    let m = parse(bound(json!([
+        {"command": "goto", "key": "ctrl+alt+1", "args": {"n": 1}},
+        {"command": "goto", "key": "super+2", "args": {"n": 2}, "title": "Ir pro 2"},
+        {"command": "next", "key": "ctrl+alt+n"}
+    ])))
+    .unwrap();
+    let ids: Vec<String> = m.keybindings.iter().map(|k| k.binding_id()).collect();
+    assert_eq!(ids, ["x:next#0", "x:goto#0", "x:goto#1", "x:next#1"]);
+    assert_eq!(m.keybindings[0].args, None);
+    assert_eq!(m.keybindings[0].key, Chord::parse("ctrl+alt+pagedown").unwrap());
+    assert_eq!(m.keybindings[1].args, Some(json!({"n": 1})));
+    assert_eq!(m.keybindings[1].full_command(), "x/goto");
+    assert_eq!(m.keybindings[2].title.as_deref(), Some("Ir pro 2"));
+    assert!(m.keybindings[2].key.sup);
+    assert_eq!(m.commands[0].key, Some(Chord::parse("ctrl+alt+pagedown").unwrap()));
+    assert!(m.warnings.is_empty(), "{:?}", m.warnings);
+}
+
+#[test]
+fn keybinding_to_unknown_command_is_an_error() {
+    assert_eq!(
+        error_of(bound(json!([{"command": "voar", "key": "ctrl+alt+1"}]))),
+        "o atalho \"ctrl+alt+1\" aponta pro comando \"voar\", que o manifesto não declara"
+    );
+    assert_eq!(
+        error_of(bound(json!([{"key": "ctrl+alt+1"}]))),
+        "cada atalho é {\"command\": \"…\", \"key\": \"ctrl+alt+1\"}"
+    );
+    assert_eq!(error_of(bound(json!({"command": "goto"}))), "\"contributes.keybindings\" é uma lista de atalhos");
+}
+
+#[test]
+fn an_unusable_keybinding_key_becomes_a_warning_and_is_left_out() {
+    let m = parse(bound(json!([
+        {"command": "goto", "key": "ctrl+alt+left", "args": {"n": 1}},
+        {"command": "goto", "key": "banana+"}
+    ])))
+    .unwrap();
+    assert_eq!(m.keybindings.len(), 1);
+    assert_eq!(
+        m.warnings,
+        [
+            "o atalho do comando \"goto\" pede Ctrl+Alt+←: o desktop troca de área de trabalho com Ctrl+Alt+setas — ficou sem",
+            "o atalho do comando \"goto\" pede a tecla \"banana+\", que não dá pra ler — ficou sem",
+        ]
+    );
+}
+
+#[test]
+fn the_desktops_manifest_parses_with_its_21_keybindings() {
+    let text = std::fs::read_to_string(fixtures().join("desktops.json")).unwrap();
+    let mut v: Value = serde_json::from_str(&text).unwrap();
+    v["maestria"] = json!(mx_plugins::MAESTRIA_VERSION);
+    let m = parse(v).unwrap();
+    assert_eq!(m.keybindings.len(), 21);
+    assert!(m.warnings.is_empty(), "{:?}", m.warnings);
+    let send_5 = m.keybindings.iter().find(|k| k.binding_id() == "maestria.desktops:send#4").unwrap();
+    assert_eq!(send_5.args, Some(json!({"n": 5})));
+    assert_eq!(send_5.key.label(true), "Ctrl+Shift+Alt+5");
+    let last = m.keybindings.last().unwrap();
+    assert_eq!((last.command.as_str(), last.key.key, last.args.clone()), ("last", Key::Char('`'), None));
 }

@@ -1,7 +1,7 @@
 use mx_core::json::Obj;
 use serde_json::Value;
 
-use super::{ManifestError, PluginCommand, PluginSetting, PluginTool};
+use super::{ManifestError, PluginCommand, PluginKeybinding, PluginSetting, PluginTool};
 
 pub(super) struct Contributes {
     pub themes: Vec<String>,
@@ -11,9 +11,10 @@ pub(super) struct Contributes {
     pub screen_home: Option<String>,
     pub suggestions: Option<String>,
     pub tools: Vec<PluginTool>,
+    pub keybindings: Vec<PluginKeybinding>,
 }
 
-const KNOWN: [&str; 7] = ["commands", "themes", "settings", "sidebar", "screen", "suggestions", "tools"];
+const KNOWN: [&str; 8] = ["commands", "themes", "settings", "sidebar", "screen", "suggestions", "tools", "keybindings"];
 
 fn err(message: impl Into<String>) -> ManifestError {
     ManifestError::new(message)
@@ -24,6 +25,7 @@ pub(super) fn parse(
     plugin_id: &str,
     commands: &[PluginCommand],
     has_main: bool,
+    linux: bool,
     warnings: &mut Vec<String>,
 ) -> Result<Contributes, ManifestError> {
     let mut themes = Vec::new();
@@ -95,11 +97,12 @@ pub(super) fn parse(
     };
 
     let tools = super::tools::parse(c.get("tools"), plugin_id, has_main)?;
+    let keybindings = super::keybindings::parse(c.get("keybindings"), plugin_id, commands, linux, warnings)?;
 
     for k in c.keys() {
         if !KNOWN.contains(&k.as_str()) {
             warnings.push(format!("\"contributes.{k}\" não existe nesta versão — ignorado"));
         }
     }
-    Ok(Contributes { themes, settings, sidebar, screen, screen_home, suggestions, tools })
+    Ok(Contributes { themes, settings, sidebar, screen, screen_home, suggestions, tools, keybindings })
 }

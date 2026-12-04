@@ -126,3 +126,19 @@ fn a_side_mouse_button_outside_a_recording_does_nothing(cx: &mut TestAppContext)
     assert!(log.borrow().is_empty());
     assert!(d.read_with(cx, |d, _| d.recording().is_none()));
 }
+
+#[gpui::test]
+fn plugin_keybindings_get_a_section_per_plugin_with_the_same_recorder(cx: &mut TestAppContext) {
+    let (d, cx, log) = open(cx, Section::Shortcuts);
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(820.)));
+    d.read_with(cx, |d, _| d.scroll.set_offset(gpui::point(gpui::px(0.), gpui::px(-1000.))));
+    super::ui::redraw(cx);
+    assert!(cx.debug_bounds("plugin-shortcuts:Desktops").is_some());
+    assert!(cx.debug_bounds("keycap:Super+2").is_some());
+    click(cx, "keycap:Ctrl+Alt+1");
+    cx.simulate_keystrokes("ctrl-k");
+    assert_eq!(
+        log.borrow().last(),
+        Some(&SettingsAction::Bind { action: "maestria.desktops:goto#0".into(), chord: "ctrl+k".into(), replacing: Some("ctrl+alt+1".into()) })
+    );
+}

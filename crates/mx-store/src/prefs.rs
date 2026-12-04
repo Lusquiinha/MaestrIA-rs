@@ -3,6 +3,7 @@ use mx_core::persist::{
     CursorShape, EqualizeShape, PaneOpen, DEFAULT_HIBERNATE_MINUTES, DEFAULT_SIDEBAR_WIDTH, MAX_HIBERNATE_MINUTES, MAX_SIDEBAR_WIDTH,
     MIN_SIDEBAR_WIDTH, Typography,
 };
+use serde_json::Value;
 
 use crate::changes::Areas;
 use crate::store::Store;
@@ -184,6 +185,15 @@ impl Store {
 
     pub fn set_shortcuts(&mut self, shortcuts: Obj) {
         self.set_pref(shortcuts, |p| &mut p.shortcuts);
+    }
+
+    pub fn set_plugin_shortcut(&mut self, binding_id: &str, chord: Option<&str>) {
+        let mut shortcuts = self.prefs.shortcuts.clone();
+        match chord {
+            Some(id) => shortcuts.insert(binding_id.to_owned(), Value::String(id.to_owned())),
+            None => shortcuts.remove(binding_id),
+        };
+        self.set_shortcuts(shortcuts);
     }
 
     pub fn set_plugins_config(&mut self, plugins: Obj) {

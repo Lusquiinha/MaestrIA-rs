@@ -137,6 +137,7 @@ pub struct Chord {
     pub control: bool,
     pub alt: bool,
     pub shift: bool,
+    pub sup: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,11 +152,19 @@ pub struct KeyPress {
 
 impl Chord {
     pub const fn new(key: Key) -> Self {
-        Chord { key, meta: false, control: false, alt: false, shift: false }
+        Chord { key, meta: false, control: false, alt: false, shift: false, sup: false }
     }
 
     const fn mods(key: Key, control: bool, shift: bool, alt: bool, meta: bool) -> Self {
-        Chord { key, meta, control, alt, shift }
+        Chord { key, meta, control, alt, shift, sup: false }
+    }
+
+    fn platform(&self) -> bool {
+        self.meta || self.sup
+    }
+
+    pub fn normalized(self) -> Chord {
+        Chord { meta: self.platform(), sup: false, ..self }
     }
 
     pub fn parse(id: &str) -> Option<Chord> {
@@ -164,16 +173,19 @@ impl Chord {
         }
         let mut parts: Vec<&str> = id.split('+').collect();
         let key = Key::named(parts.pop()?)?;
-        if parts.iter().any(|p| !matches!(*p, "ctrl" | "alt" | "shift" | "meta")) {
+        if parts.iter().any(|p| !matches!(*p, "ctrl" | "alt" | "shift" | "meta" | "super")) {
             return None;
         }
         let has = |m: &str| parts.contains(&m);
-        Some(Chord::mods(key, has("ctrl"), has("shift"), has("alt"), has("meta")))
+        Some(Chord { sup: has("super"), ..Chord::mods(key, has("ctrl"), has("shift"), has("alt"), has("meta")) })
     }
 
     pub fn for_host(self, linux: bool) -> Chord {
-        if linux && self.meta {
-            Chord::mods(self.key, true, true, self.alt, false)
+        if !linux {
+            return self.normalized();
+        }
+        if self.meta {
+            Chord { sup: self.sup, ..Chord::mods(self.key, true, true, self.alt, false) }
         } else {
             self
         }
@@ -186,7 +198,7 @@ impl Chord {
                 (self.control, "Ctrl"),
                 (self.shift, "Shift"),
                 (self.alt, "Alt"),
-                (self.meta, "Super"),
+                (self.platform(), "Super"),
             ] {
                 if on {
                     parts.push(name.into());
@@ -196,7 +208,7 @@ impl Chord {
             return parts.join("+");
         }
         let mut s = String::new();
-        for (on, glyph) in [(self.control, '⌃'), (self.alt, '⌥'), (self.shift, '⇧'), (self.meta, '⌘')] {
+        for (on, glyph) in [(self.control, '⌃'), (self.alt, '⌥'), (self.shift, '⇧'), (self.platform(), '⌘')] {
             if on {
                 s.push(glyph);
             }
@@ -215,17 +227,17 @@ impl Chord {
         if !self.key.known() {
             return Some("essa tecla não dá pra usar num atalho".into());
         }
-        if let Some(why) = reserved(linux).into_iter().find(|(c, _)| c == self).map(|(_, w)| w) {
+        if let Some(why) = reserved(linux).into_iter().find(|(c, _)| *c == self.normalized()).map(|(_, w)| w) {
             return Some(why.into());
         }
-        if !self.meta && !self.control && !self.alt && !matches!(self.key, Key::F(_)) {
+        if !self.platform() && !self.control && !self.alt && !matches!(self.key, Key::F(_)) {
             return Some(if linux {
                 "precisa de Ctrl ou Alt — sem modificador a tecla sumiria do terminal".into()
             } else {
                 "precisa de ⌘, ⌃ ou ⌥ — sem modificador a tecla sumiria do terminal".into()
             });
         }
-        if self.control && !self.shift && !self.meta && !self.alt && self.key.is_letter() {
+        if self.control && !self.shift && !self.platform() && !self.alt && self.key.is_letter() {
             return Some(format!(
                 "o terminal manda {} pro processo como código de controle",
                 self.label(linux)
@@ -235,7 +247,7 @@ impl Chord {
     }
 
     fn same_mods(&self, ev: &KeyPress) -> bool {
-        self.meta == ev.meta && self.control == ev.control && self.alt == ev.alt && self.shift == ev.shift
+        self.platform() == ev.meta && self.control == ev.control && self.alt == ev.alt && self.shift == ev.shift
     }
 
     pub fn accepts(&self, ev: &KeyPress) -> bool {

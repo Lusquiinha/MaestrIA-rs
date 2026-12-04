@@ -35,6 +35,22 @@ fn shortcuts() -> Vec<ShortcutRow> {
     ]
 }
 
+fn plugin_shortcuts() -> Vec<ShortcutRow> {
+    let row = |n: u8, chords: Vec<(String, String)>, changed: bool| ShortcutRow {
+        action: format!("maestria.desktops:goto#{}", n - 1),
+        label: "ir para o desktop".into(),
+        hint: Some(format!("n: {n}")),
+        group: "Desktops".into(),
+        chords,
+        changed,
+    };
+    vec![
+        row(1, vec![("ctrl+alt+1".into(), "Ctrl+Alt+1".into())], false),
+        row(2, vec![("super+2".into(), "Super+2".into())], true),
+        row(3, vec![], true),
+    ]
+}
+
 pub fn data() -> SettingsData {
     SettingsData {
         themes: mx_theme::built_ins().to_vec(),
@@ -50,6 +66,7 @@ pub fn data() -> SettingsData {
         status_bar_top: false,
         active_tray: false,
         shortcuts: shortcuts(),
+        plugin_shortcuts: plugin_shortcuts(),
         fixed: fixed_rows(true),
         launchers: vec![
             LauncherRow { id: "l1".into(), name: "btop".into(), command: "btop".into(), icon: LauncherIcon::Monitor, open: 1 },

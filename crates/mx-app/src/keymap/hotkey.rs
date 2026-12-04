@@ -1,7 +1,7 @@
 use mx_plugins::chord::Chord;
 use mx_store::Store;
 
-use super::chord::{LINUX, Pressed, UNUSABLE_KEY, chord_id, key_of};
+use super::chord::{Pressed, UNUSABLE_KEY, chord_id, key_of};
 use super::dispatch::keymap_of;
 use super::map::Keymap;
 use crate::chrome::settings::KeyPress;
@@ -20,7 +20,7 @@ pub fn judge(p: &KeyPress, map: &Keymap, plugin_key: impl Fn(&Chord) -> Option<S
         Pressed::Key(k) => k,
     };
     let linux = map.linux();
-    let chord = Chord { key, meta: p.meta, control: p.ctrl, alt: p.alt, shift: p.shift };
+    let chord = Chord { key, meta: p.meta, control: p.ctrl, alt: p.alt, shift: p.shift, sup: false };
     let why = chord
         .rejection(linux)
         .or_else(|| map.owner(&chord).map(|a| format!("já é o atalho de \"{}\"", a.label())))
@@ -33,14 +33,7 @@ pub fn judge(p: &KeyPress, map: &Keymap, plugin_key: impl Fn(&Chord) -> Option<S
 
 pub fn judge_in(store: &Store, p: &KeyPress) -> HotkeyCheck {
     let map = keymap_of(store);
-    judge(p, &map, |chord| {
-        store
-            .plugins()?
-            .commands()
-            .into_iter()
-            .find(|c| c.key.is_some_and(|k| k == *chord || k == chord.for_host(LINUX)))
-            .map(|c| c.title)
-    })
+    judge(p, &map, |chord| super::plugin_keys::plugin_key_owner(store, chord))
 }
 
 pub fn drop_taken_hotkeys(store: &mut Store) {

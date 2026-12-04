@@ -57,7 +57,7 @@ fn row_update(u: &PluginUpdate) -> RowUpdate {
     RowUpdate { from: u.from.clone(), to: u.to.clone(), asks_more: u.asks_more, newer: u.newer() }
 }
 
-fn plugin_row(p: &PluginInfo, conflicts: usize, store: &mx_store::Store) -> PluginRow {
+fn plugin_row(p: &PluginInfo, clashes: Vec<String>, store: &mx_store::Store) -> PluginRow {
     let m = p.manifest.as_deref();
     let registry = store.plugins();
     let updates = store.plugin_updates();
@@ -69,6 +69,7 @@ fn plugin_row(p: &PluginInfo, conflicts: usize, store: &mx_store::Store) -> Plug
         .unwrap_or_default()
         .into_iter()
         .chain(origin.as_ref().map(|o| o.describe()))
+        .chain(clashes.iter().cloned())
         .collect();
     PluginRow {
         id: p.id.clone(),
@@ -82,7 +83,7 @@ fn plugin_row(p: &PluginInfo, conflicts: usize, store: &mx_store::Store) -> Plug
         commands: m.map(|m| m.commands.iter().map(|c| c.title.clone()).collect()).unwrap_or_default(),
         themes: p.palettes.clone(),
         enabled: p.enabled,
-        conflicts,
+        conflicts: clashes.len(),
         kinds: m.map(|m| m.kinds().into_iter().collect()).unwrap_or_default(),
         busy: updates.is_some_and(|u| u.is_busy(&p.id)),
         update: updates.and_then(|u| u.available().get(&p.id).map(row_update)),
@@ -135,13 +136,14 @@ pub fn data(host: &Entity<StoreHost>, cx: &App) -> SettingsData {
         status_bar_top: prefs.status_bar_top,
         active_tray: prefs.active_tray,
         shortcuts: keymap::shortcut_rows(&map),
+        plugin_shortcuts: keymap::plugin_shortcut_rows(store),
         fixed: fixed_rows(true),
         launchers: store
             .launchers()
             .iter()
             .map(|l| LauncherRow { id: l.id.clone(), name: l.name.clone(), command: l.command.clone(), icon: l.icon, open: open_with(&l.id) })
             .collect(),
-        plugins: store.plugins().map(|p| p.all().iter().map(|i| plugin_row(i, crate::plugin_ui::conflicts(store, &i.id), store)).collect()).unwrap_or_default(),
+        plugins: store.plugins().map(|p| p.all().iter().map(|i| plugin_row(i, keymap::clash_warnings(store, &i.id), store)).collect()).unwrap_or_default(),
         plugin_auto: plugin_auto(store),
         hibernate_minutes: prefs.hibernate_minutes.max(0) as u32,
         keep_on_quit: !prefs.end_sessions_on_quit,

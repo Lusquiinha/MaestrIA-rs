@@ -9,7 +9,7 @@ use crate::placement::How;
 use crate::store::Store;
 
 impl Store {
-    pub fn run_plugin_command(&mut self, full_id: &str, on: Option<&str>) {
+    pub fn run_plugin_command(&mut self, full_id: &str, on: Option<&str>, args: Option<Value>) {
         let Some(r) = self.plugin.registry.clone() else { return };
         let Some(cmd) = r.command_by_id(full_id) else { return };
         let tab = on.map(str::to_owned).or_else(|| self.focused_tab_id());
@@ -45,7 +45,7 @@ impl Store {
             }
             CommandRun::Plugin { context } => {
                 self.spawn(async move {
-                    match r.invoke(&cmd, context).await {
+                    match r.invoke_with(&cmd, context, args).await {
                         Ok(_) => Done::PluginsChanged,
                         Err(e) => Done::Banner { text: commands::failure_banner(&title, &e.message), sticky: true },
                     }

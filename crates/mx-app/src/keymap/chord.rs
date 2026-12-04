@@ -46,7 +46,7 @@ pub fn chord_id(c: &Chord) -> String {
         Key::Mouse(n) => format!("mouse{n}"),
     };
     let mut parts: Vec<String> = Vec::new();
-    for (on, m) in [(c.control, "ctrl"), (c.alt, "alt"), (c.shift, "shift"), (c.meta, "meta")] {
+    for (on, m) in [(c.control, "ctrl"), (c.alt, "alt"), (c.shift, "shift"), (c.meta, "meta"), (c.sup, "super")] {
         if on {
             parts.push(m.into());
         }
@@ -99,7 +99,7 @@ pub fn check_chord_for(p: &settings::KeyPress, linux: bool) -> ChordCheck {
         Pressed::Unknown => return ChordCheck::Rejected(UNUSABLE_KEY.into()),
         Pressed::Key(k) => k,
     };
-    let chord = Chord { key, meta: p.meta, control: p.ctrl, alt: p.alt, shift: p.shift };
+    let chord = Chord { key, meta: p.meta, control: p.ctrl, alt: p.alt, shift: p.shift, sup: false };
     match chord.rejection(linux) {
         Some(why) => ChordCheck::Rejected(why),
         None => ChordCheck::Accepted { id: chord_id(&chord), label: chord.label(linux) },
@@ -116,7 +116,7 @@ pub enum TerminalKey {
 
 pub fn copy_chord(linux: bool) -> Chord {
     let k = Key::Char('c');
-    if linux { Chord { key: k, meta: false, control: true, alt: false, shift: true } } else { Chord { meta: true, ..Chord::new(k) } }
+    if linux { Chord { control: true, shift: true, ..Chord::new(k) } } else { Chord { meta: true, ..Chord::new(k) } }
 }
 
 pub fn paste_chords(linux: bool) -> Vec<Chord> {

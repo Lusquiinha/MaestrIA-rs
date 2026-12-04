@@ -1,5 +1,6 @@
 mod commands;
 mod contributes;
+mod keybindings;
 mod settings;
 mod tools;
 
@@ -12,6 +13,7 @@ use regex::Regex;
 use serde_json::Value;
 
 pub use commands::{CommandTarget, PluginCommand};
+pub use keybindings::{PluginKeybinding, is_binding_id};
 pub use settings::{PluginSetting, SettingOption, SettingType};
 pub use tools::{PluginTool, RESERVED_TOOLS};
 
@@ -56,6 +58,7 @@ pub struct PluginManifest {
     pub screen_home: Option<String>,
     pub suggestions: Option<String>,
     pub tools: Vec<PluginTool>,
+    pub keybindings: Vec<PluginKeybinding>,
 }
 
 static PLUGIN_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9._-]*$").unwrap());
@@ -150,7 +153,7 @@ impl PluginManifest {
         let contributes = j.get("contributes").and_then(Value::as_object).unwrap_or(&empty);
         let commands =
             commands::parse_commands(&id, contributes.get("commands"), main.is_some(), linux, &mut warnings)?;
-        let c = contributes::parse(contributes, &id, &commands, main.is_some(), &mut warnings)?;
+        let c = contributes::parse(contributes, &id, &commands, main.is_some(), linux, &mut warnings)?;
         let name = match j.get("name") {
             Some(Value::String(n)) if !n.trim().is_empty() => n.trim().to_owned(),
             _ => id.clone(),
@@ -179,6 +182,7 @@ impl PluginManifest {
             screen_home: c.screen_home,
             suggestions: c.suggestions,
             tools: c.tools,
+            keybindings: c.keybindings,
             id,
         })
     }

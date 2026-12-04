@@ -402,8 +402,8 @@ impl PluginHostApi for PluginHost {
         self.run(|s| Ok(s.plugin_app_actions()))
     }
 
-    fn app_run(&self, _: &PluginInfo, id: String, _args: Option<Value>) -> HostResult<'_, ()> {
-        self.run(move |s| s.plugin_app_run(&id))
+    fn app_run(&self, _: &PluginInfo, id: String, args: Option<Value>) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_app_run(&id, args))
     }
 
     fn app_settings_get(&self, _: &PluginInfo, key: Option<String>) -> HostResult<'_, Value> {

@@ -26,7 +26,7 @@ fn pressed(id: &str) -> KeyPress {
     press(c.key, c.control, c.alt, c.shift, c.meta)
 }
 
-fn no_plugin(_: &KeyPress) -> Option<String> {
+fn no_plugin(_: &KeyPress) -> Option<(String, Option<serde_json::Value>)> {
     None
 }
 
@@ -363,11 +363,11 @@ fn digit_chords_without_a_panel_reach_the_terminal() {
 fn panel_hotkeys_come_after_actions_and_before_plugins() {
     let m = Keymap::defaults(true);
     let panel = |_: &KeyPress| Some("tab-b".to_owned());
-    let plugin = |_: &KeyPress| Some("p/cmd".to_owned());
+    let plugin = |_: &KeyPress| Some(("p/cmd".to_owned(), None));
     for f in [Focus { terminal: true, text_field: false, own_find: false }, Focus::default()] {
         assert_eq!(resolve(&m, &pressed("ctrl+shift+b"), f, panel, plugin), Some(Hit::Action(Action::Sidebar)));
         assert_eq!(resolve(&m, &pressed("ctrl+alt+g"), f, panel, plugin), Some(Hit::Panel("tab-b".into())));
-        assert_eq!(resolve(&m, &pressed("ctrl+alt+g"), f, no_panel, plugin), Some(Hit::Plugin("p/cmd".into())));
+        assert_eq!(resolve(&m, &pressed("ctrl+alt+g"), f, no_panel, plugin), Some(Hit::Plugin("p/cmd".into(), None)));
     }
 }
 
@@ -410,9 +410,9 @@ fn editing_keys_in_a_text_field_skip_the_keymap() {
 fn plugin_commands_only_run_when_the_keymap_misses() {
     let m = Keymap::defaults(true);
     let f = Focus { terminal: true, text_field: false, own_find: false };
-    let plugin = |_: &KeyPress| Some("p/cmd".to_owned());
+    let plugin = |_: &KeyPress| Some(("p/cmd".to_owned(), None));
     assert_eq!(resolve(&m, &pressed("ctrl+shift+b"), f, no_panel, plugin), Some(Hit::Action(Action::Sidebar)));
-    assert_eq!(resolve(&m, &pressed("ctrl+shift+alt+g"), f, no_panel, plugin), Some(Hit::Plugin("p/cmd".into())));
+    assert_eq!(resolve(&m, &pressed("ctrl+shift+alt+g"), f, no_panel, plugin), Some(Hit::Plugin("p/cmd".into(), None)));
 }
 
 #[test]

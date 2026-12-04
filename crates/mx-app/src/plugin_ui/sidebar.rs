@@ -159,7 +159,7 @@ impl Render for PluginSidebar {
                 let full = c.full_id();
                 let label = c.short_title(&name).to_owned();
                 col = col.child(row(&mx, format!("cmd:{full}"), label, false, move |_, cx| {
-                    update_store(&host, cx, |s| s.run_plugin_command(&full, None))
+                    update_store(&host, cx, |s| s.run_plugin_command(&full, None, None))
                 }));
             }
         }

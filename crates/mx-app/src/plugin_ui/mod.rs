@@ -46,18 +46,6 @@ pub fn confirm_uninstall(plugin: &str, cx: &mut App) {
     });
 }
 
-pub fn conflicts(store: &mx_store::Store, plugin: &str) -> usize {
-    let Some(r) = store.plugins() else { return 0 };
-    let linux = crate::keymap::LINUX;
-    let map = crate::keymap::keymap_of(store);
-    r.commands()
-        .iter()
-        .filter(|c| c.plugin_id == plugin)
-        .filter_map(|c| c.key)
-        .filter(|k| map.owner(&k.for_host(linux)).is_some())
-        .count()
-}
-
 pub fn open_log(plugin: &str, window: &mut Window, cx: &mut App) {
     let Some(layer) = cx.try_global::<LayerHandle>().and_then(|h| h.0.upgrade()) else { return };
     let plugin = plugin.to_owned();

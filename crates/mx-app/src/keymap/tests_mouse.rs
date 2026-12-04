@@ -66,9 +66,9 @@ fn a_side_button_fires_even_with_the_terminal_focused() {
     map.bind(Action::NextPane, Chord::new(Key::Mouse(5)), None);
     let p = press(Key::Mouse(5), false, false, false, false);
     let focus = Focus { terminal: true, ..Focus::default() };
-    assert_eq!(resolve(&map, &p, focus, none, none), Some(Hit::Action(Action::NextPane)));
+    assert_eq!(resolve(&map, &p, focus, none, |_| None), Some(Hit::Action(Action::NextPane)));
     let typing = Focus { text_field: true, ..Focus::default() };
-    assert_eq!(resolve(&map, &p, typing, none, none), Some(Hit::Action(Action::NextPane)));
+    assert_eq!(resolve(&map, &p, typing, none, |_| None), Some(Hit::Action(Action::NextPane)));
     let ctrl = press(Key::Mouse(5), true, false, false, false);
-    assert_eq!(resolve(&map, &ctrl, focus, none, none), None);
+    assert_eq!(resolve(&map, &ctrl, focus, none, |_| None), None);
 }

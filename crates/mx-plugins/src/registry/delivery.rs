@@ -157,6 +157,10 @@ impl Plugins {
     }
 
     pub async fn invoke(&self, command: &PluginCommand, context: Obj) -> Result<Value, RpcError> {
+        self.invoke_with(command, context, None).await
+    }
+
+    pub async fn invoke_with(&self, command: &PluginCommand, context: Obj, args: Option<Value>) -> Result<Value, RpcError> {
         let id = &command.plugin_id;
         if !self.get(id).is_some_and(|p| p.active()) {
             return Err(RpcError::not_enabled());
@@ -164,6 +168,9 @@ impl Plugins {
         let mut params = Map::new();
         params.insert("command".into(), Value::from(command.id.clone()));
         params.insert("context".into(), Value::Object(context));
+        if let Some(args) = args {
+            params.insert("args".into(), args);
+        }
         let log = format!("comando {}", command.id);
         let out = self.request_revived(id, log, "command.invoke", Value::Object(params)).await;
         if let Err(e) = &out {

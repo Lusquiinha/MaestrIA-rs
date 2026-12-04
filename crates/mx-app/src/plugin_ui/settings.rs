@@ -288,17 +288,19 @@ impl SettingsDialog {
     fn shortcuts(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let t = theme(cx);
         let store = &self.host.read(cx).store;
-        let commands: Vec<_> = store.plugins()?.commands().into_iter().filter(|c| c.plugin_id == self.plugin && c.key.is_some()).collect();
-        if commands.is_empty() {
+        let bindings: Vec<_> = crate::keymap::plugin_bindings(store)
+            .into_iter()
+            .filter_map(|(b, chord)| chord.filter(|_| b.plugin_id == self.plugin).map(|c| (crate::keymap::binding_label(store, &b), c)))
+            .collect();
+        if bindings.is_empty() {
             return None;
         }
         let linux = crate::keymap::LINUX;
         let keymap = crate::keymap::keymap_of(store);
         let mut col = div().flex().flex_col().gap(px(4.)).pt(px(12.)).child(title(&t, "Atalhos"));
-        for c in commands {
-            let Some(chord) = c.key.map(|k| k.for_host(linux)) else { continue };
-            let taken = keymap.owner(&chord);
-            let mut line = div().flex().gap(px(10.)).text_size(px(12.5)).child(div().flex_1().text_color(hsla(t.fg)).child(c.title.clone()));
+        for (label, chord) in bindings {
+            let taken = keymap.owner(&chord.normalized());
+            let mut line = div().flex().gap(px(10.)).text_size(px(12.5)).child(div().flex_1().text_color(hsla(t.fg)).child(label));
             let label = div().font_family("Hack").text_color(hsla(t.fg_dim)).child(chord.label(linux));
             line = line.child(if taken.is_some() { label.line_through() } else { label });
             col = col.child(line);

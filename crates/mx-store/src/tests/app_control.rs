@@ -71,14 +71,14 @@ fn app_actions_lists_app_actions_then_plugin_commands() {
 #[test]
 fn app_run_runs_an_app_action() {
     let mut rig = desk();
-    rig.s.plugin_app_run("sidebar").unwrap();
+    rig.s.plugin_app_run("sidebar", None).unwrap();
     assert!(rig.s.prefs().sidebar_hidden);
 }
 
 #[test]
 fn app_run_refuses_ui_actions() {
     let mut rig = desk();
-    let err = rig.s.plugin_app_run("settings").unwrap_err();
+    let err = rig.s.plugin_app_run("settings", None).unwrap_err();
     assert_eq!(err.message, "\"settings\" abre uma janela do app — plugin não roda essa ação");
     assert_eq!(rig.s.banner(), None);
 }
@@ -86,7 +86,7 @@ fn app_run_refuses_ui_actions() {
 #[test]
 fn app_run_refuses_actions_that_close_or_restart() {
     let mut rig = desk();
-    let err = rig.s.plugin_app_run("close").unwrap_err();
+    let err = rig.s.plugin_app_run("close", None).unwrap_err();
     assert_eq!(err.message, "\"close\" fecha ou reinicia sessões — plugin não roda essa ação");
     assert!(rig.s.tab("s").is_some());
 }
@@ -94,15 +94,15 @@ fn app_run_refuses_actions_that_close_or_restart() {
 #[test]
 fn app_run_refuses_unknown_ids() {
     let mut rig = desk();
-    assert_eq!(rig.s.plugin_app_run("voar").unwrap_err().message, "não há ação \"voar\"");
-    assert_eq!(rig.s.plugin_app_run("tool/nada").unwrap_err().message, "não há comando \"tool/nada\"");
+    assert_eq!(rig.s.plugin_app_run("voar", None).unwrap_err().message, "não há ação \"voar\"");
+    assert_eq!(rig.s.plugin_app_run("tool/nada", None).unwrap_err().message, "não há comando \"tool/nada\"");
 }
 
 #[test]
 fn app_run_runs_plugin_command() {
     let mut rig = desk();
     let before = rig.s.tabs().len();
-    rig.s.plugin_app_run("tool/oi").unwrap();
+    rig.s.plugin_app_run("tool/oi", None).unwrap();
     assert_eq!(rig.s.tabs().len(), before + 1);
     let opened = rig.s.tabs().last().unwrap();
     assert_eq!(opened.kind, TabKind::Shell);
@@ -212,4 +212,46 @@ async fn folders_add_then_remove() {
     assert_eq!(err.message, format!("a pasta \"{made}\" não está na lateral"));
     let err = rig.s.plugin_add_folder("/nao/existe").unwrap_err();
     assert_eq!(err.message, "não há pasta \"/nao/existe\"");
+}
+
+const KEEP_ARGS: &str = r#"#!/bin/sh
+while IFS= read -r l; do
+  id=$(echo "$l" | sed -n 's/.*"id":\([0-9][0-9]*\).*/\1/p')
+  case "$l" in
+    *'"method":"initialize"'*) echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{}}" ;;
+    *'"method":"command.invoke"'*)
+      echo "$l" | sed -n 's/.*"args":\({[^}]*}\).*/\1/p' > GOT.tmp && mv GOT.tmp GOT
+      echo "{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":null}" ;;
+    *'"method":"shutdown"'*) exit 0 ;;
+  esac
+done
+"#;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn app_run_passes_args_to_the_plugin_command() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut rig = Rig::new();
+    let root = rig.mkdir("plugins");
+    let got = std::path::Path::new(&root).join("got.json");
+    write_plugin(
+        &root,
+        "desk",
+        json!({"id": "desk", "version": "1", "main": ["./p.sh"],
+            "contributes": {"commands": [{"id": "goto", "title": "ir"}]}}),
+    );
+    let script = std::path::Path::new(&root).join("desk").join("p.sh");
+    std::fs::write(&script, KEEP_ARGS.replace("GOT", &got.display().to_string())).unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    rig.s.attach_plugins(Plugins::with_dirs(root.into(), rig.mkdir("plugin-data").into()));
+    rig.s.plugin_app_run("desk/goto", Some(json!({"n": 3}))).unwrap();
+    for _ in 0..300 {
+        if got.exists() {
+            break;
+        }
+        rig.s.pump();
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let sent: Value = serde_json::from_str(&std::fs::read_to_string(&got).unwrap()).unwrap();
+    assert_eq!(sent, json!({"n": 3}));
+    rig.s.plugins().unwrap().clone().stop_all().await;
 }

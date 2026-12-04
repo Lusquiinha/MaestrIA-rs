@@ -56,13 +56,13 @@ impl Store {
         app.chain(plugins).collect()
     }
 
-    pub(crate) fn plugin_app_run(&mut self, id: &str) -> Result<(), RpcError> {
+    pub(crate) fn plugin_app_run(&mut self, id: &str, args: Option<Value>) -> Result<(), RpcError> {
         if id.contains('/') {
             let known = self.plugin.registry.as_ref().is_some_and(|r| r.command_by_id(id).is_some());
             if !known {
                 return Err(RpcError::invalid(format!("não há comando \"{id}\"")));
             }
-            self.run_plugin_command(id, None);
+            self.run_plugin_command(id, None, args);
             return Ok(());
         }
         let Some(action) = self.app_action_list().into_iter().find(|a| a.id == id) else {

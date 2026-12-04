@@ -195,6 +195,7 @@ pub struct SettingsData {
     pub status_bar_top: bool,
     pub active_tray: bool,
     pub shortcuts: Vec<ShortcutRow>,
+    pub plugin_shortcuts: Vec<ShortcutRow>,
     pub fixed: Vec<(String, String)>,
     pub launchers: Vec<LauncherRow>,
     pub plugins: Vec<PluginRow>,

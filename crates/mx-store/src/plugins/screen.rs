@@ -170,7 +170,7 @@ impl Store {
 
     pub fn open_screen_home(&mut self) {
         if let Some(cmd) = self.screen_home() {
-            self.run_plugin_command(&cmd.full_id(), None);
+            self.run_plugin_command(&cmd.full_id(), None, None);
         }
     }
 

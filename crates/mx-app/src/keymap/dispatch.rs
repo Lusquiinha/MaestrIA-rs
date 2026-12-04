@@ -1,19 +1,20 @@
 use gpui::{App, Entity, KeyContext, KeyDownEvent, MouseDownEvent, Window};
 use mx_core::layout::DropSide;
-use mx_plugins::Plugins;
 use mx_plugins::chord::KeyPress;
 use mx_store::{ClaudeSpec, DocPlace, How, Store};
+use serde_json::Value;
 
 use super::action::Action;
 use super::chord::{LINUX, is_editing_key, may_be_shortcut, press_of, press_of_mouse, terminal_key};
 use super::map::Keymap;
+use super::plugin_keys::plugin_hit;
 use crate::app::host::{StoreHost, update_store};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Hit {
     Action(Action),
     Panel(String),
-    Plugin(String),
+    Plugin(String, Option<Value>),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -50,7 +51,7 @@ pub fn resolve(
     p: &KeyPress,
     focus: Focus,
     panel: impl FnOnce(&KeyPress) -> Option<String>,
-    plugin: impl FnOnce(&KeyPress) -> Option<String>,
+    plugin: impl FnOnce(&KeyPress) -> Option<(String, Option<Value>)>,
 ) -> Option<Hit> {
     if !may_be_shortcut(p) || (focus.terminal && terminal_key(p, map.linux()).is_some()) {
         return None;
@@ -60,28 +61,16 @@ pub fn resolve(
         return None;
     }
     if focus.text_field && is_editing_key(p.key) {
-        return if action.is_some() { None } else { plugin(p).map(Hit::Plugin) };
+        return if action.is_some() { None } else { plugin(p).map(|(id, args)| Hit::Plugin(id, args)) };
     }
     if let Some(a) = action {
         return Some(Hit::Action(a));
     }
-    panel(p).map(Hit::Panel).or_else(|| plugin(p).map(Hit::Plugin))
+    panel(p).map(Hit::Panel).or_else(|| plugin(p).map(|(id, args)| Hit::Plugin(id, args)))
 }
 
 pub fn panel_hit(store: &Store, p: &KeyPress) -> Option<String> {
     store.panel_for(|id| mx_plugins::chord::Chord::parse(id).is_some_and(|c| c.accepts(p)))
-}
-
-pub fn plugin_hit(plugins: &Plugins, p: &KeyPress, linux: bool) -> Option<String> {
-    let hit = plugins
-        .commands()
-        .into_iter()
-        .filter(|c| c.key.is_some_and(|k| k.hits(p)))
-        .min_by(|a, b| a.plugin_id.cmp(&b.plugin_id))?;
-    if let Some(k) = hit.key {
-        plugins.note(&hit.plugin_id, &format!("tecla {} → {}", k.label(linux), hit.id));
-    }
-    Some(hit.full_id())
 }
 
 pub fn keymap_of(store: &Store) -> Keymap {
@@ -95,8 +84,8 @@ pub fn run(store: &mut Store, hit: &Hit) -> Option<UiRequest> {
             store.select_with(id, How::FromSetting);
             None
         }
-        Hit::Plugin(full_id) => {
-            store.run_plugin_command(full_id, None);
+        Hit::Plugin(full_id, args) => {
+            store.run_plugin_command(full_id, None, args.clone());
             None
         }
     }
@@ -229,7 +218,8 @@ fn dispatch(host: &Entity<StoreHost>, p: KeyPress, window: &Window, cx: &mut App
     let hit = {
         let store = &host.read(cx).store;
         let map = keymap_of(store);
-        resolve(&map, &p, focus, |p| panel_hit(store, p), |p| store.plugins().and_then(|r| plugin_hit(r, p, LINUX)))
+        let overrides = &store.prefs().shortcuts;
+        resolve(&map, &p, focus, |p| panel_hit(store, p), |p| store.plugins().and_then(|r| plugin_hit(r, overrides, p, LINUX)))
     };
     let Some(hit) = hit else { return Outcome::Pass };
     cx.stop_propagation();

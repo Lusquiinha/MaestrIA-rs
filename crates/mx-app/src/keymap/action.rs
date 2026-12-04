@@ -210,7 +210,7 @@ fn c(ch: char) -> Key {
 }
 
 fn ch(key: Key, ctrl: bool, shift: bool, alt: bool, meta: bool) -> Chord {
-    Chord { key, meta, control: ctrl, alt, shift }
+    Chord { key, meta, control: ctrl, alt, shift, sup: false }
 }
 
 fn cmd(key: Key) -> Chord {

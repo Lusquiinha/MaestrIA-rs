@@ -1,4 +1,5 @@
 use mx_plugins::chord::Chord;
+use mx_plugins::manifest::is_binding_id;
 use mx_store::Store;
 
 use super::action::Action;
@@ -55,9 +56,20 @@ pub fn edit(map: &mut Keymap, action: &SettingsAction) -> Option<Option<String>>
 }
 
 pub fn apply(store: &mut Store, action: &SettingsAction) -> bool {
+    if let Some(done) = super::plugin_keys::apply_plugin(store, action) {
+        return done;
+    }
     let mut map = keymap_of(store);
     let Some(banner) = edit(&mut map, action) else { return false };
-    store.set_shortcuts(map.to_json());
+    let mut saved = map.to_json();
+    if !matches!(action, SettingsAction::ResetShortcuts(None)) {
+        for (id, chord) in &store.prefs().shortcuts {
+            if is_binding_id(id) {
+                saved.insert(id.clone(), chord.clone());
+            }
+        }
+    }
+    store.set_shortcuts(saved);
     if let Some(text) = banner {
         store.show_banner(&text);
     }

@@ -248,7 +248,7 @@ fn plugin_buttons(mx: &Mx, host: &Entity<StoreHost>, store: &Store) -> Vec<AnyEl
             };
             let host = host.clone();
             strip_button(mx, SharedString::from(format!("footer-plugin:{full_id}")), c.title.into())
-                .on_click(move |_, _, cx| update_store(&host, cx, |s| s.run_plugin_command(&full_id, None)))
+                .on_click(move |_, _, cx| update_store(&host, cx, |s| s.run_plugin_command(&full_id, None, None)))
                 .child(glyph)
                 .into_any_element()
         })

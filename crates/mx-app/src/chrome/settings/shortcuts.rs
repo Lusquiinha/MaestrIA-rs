@@ -9,7 +9,7 @@ use crate::chrome::widgets::{Button, ButtonKind, IconButton, tip};
 pub const GROUPS: [&str; 5] = ["Sessões", "Navegação", "Painéis", "Exibição", "Janela"];
 pub const RECORD_PROMPT: &str = "Pressione a combinação   ⎋ cancela";
 
-fn row(d: &SettingsDialog, r: &ShortcutRow, cx: &mut Context<SettingsDialog>) -> AnyElement {
+fn row(d: &SettingsDialog, r: &ShortcutRow, single: bool, cx: &mut Context<SettingsDialog>) -> AnyElement {
     let t = theme(cx);
     let recording = d.recording.as_ref().filter(|rec| rec.action == r.action);
     let mut keys = div().flex().flex_wrap().items_center().justify_end().gap(px(6.));
@@ -24,7 +24,7 @@ fn row(d: &SettingsDialog, r: &ShortcutRow, cx: &mut Context<SettingsDialog>) ->
         }
         keys = keys.child(boxed);
     } else {
-        let many = r.chords.len() > 1;
+        let removable = r.chords.len() > 1 || single;
         for (id, label) in &r.chords {
             let group: SharedString = format!("cap-{}-{id}", r.action).into();
             let (action, chord) = (r.action.clone(), id.clone());
@@ -36,19 +36,22 @@ fn row(d: &SettingsDialog, r: &ShortcutRow, cx: &mut Context<SettingsDialog>) ->
                 .font_family(MONO).text_size(px(12.)).text_color(hsla(t.fg)).child(label.clone())
                 .tooltip(tip("Trocar"))
                 .on_click(cx.listener(move |this, _, w, cx| this.record(action.clone(), Some(chord.clone()), w, cx)));
-            if many {
+            if removable {
                 let unbind = d.send(SettingsAction::Unbind { action: a2, chord: c2 });
                 cap = cap.child(div().absolute().top(px(-7.)).right(px(-7.)).invisible().group_hover(group, |s| s.visible())
                     .child(IconButton::new(SharedString::from(format!("x-{}-{id}", r.action)), icon::CLOSE_ROUNDED).size(16., 11., 4.).hover_bg(t.bg_active).on_click(unbind)));
             }
             keys = keys.child(cap);
         }
-        let action = r.action.clone();
-        keys = keys.child(IconButton::new(SharedString::from(format!("add-{}", r.action)), icon::ADD).size(26., 15., 6.).tooltip("Adicionar outra combinação")
-            .on_click({
-                let me = cx.entity().downgrade();
-                move |w, cx| { me.update(cx, |this, cx| this.record(action.clone(), None, w, cx)).ok(); }
-            }));
+        if !single || r.chords.is_empty() {
+            let action = r.action.clone();
+            let tip = if single { "Dar uma tecla" } else { "Adicionar outra combinação" };
+            keys = keys.child(IconButton::new(SharedString::from(format!("add-{}", r.action)), icon::ADD).size(26., 15., 6.).tooltip(tip)
+                .on_click({
+                    let me = cx.entity().downgrade();
+                    move |w, cx| { me.update(cx, |this, cx| this.record(action.clone(), None, w, cx)).ok(); }
+                }));
+        }
         if r.changed {
             keys = keys.child(IconButton::new(SharedString::from(format!("undo-{}", r.action)), icon::UNDO).size(26., 15., 6.).tooltip("Voltar ao padrão")
                 .on_click(d.send(SettingsAction::ResetShortcuts(Some(r.action.clone())))));
@@ -72,14 +75,29 @@ pub fn page(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) -> AnyElem
         cx,
     ));
     let rows = d.data.shortcuts.clone();
+    let group_title = |g: String| div().mt(px(10.)).mb(px(2.)).text_size(px(10.5)).font_weight(FontWeight::SEMIBOLD).text_color(hsla(t.fg_faint)).child(g);
     for g in GROUPS {
         let in_group: Vec<&ShortcutRow> = rows.iter().filter(|r| r.group == g).collect();
         if in_group.is_empty() {
             continue;
         }
-        col = col.child(div().mt(px(10.)).mb(px(2.)).text_size(px(10.5)).font_weight(FontWeight::SEMIBOLD).text_color(hsla(t.fg_faint)).child(g));
+        col = col.child(group_title(g.to_owned()));
         for r in in_group {
-            col = col.child(row(d, r, cx));
+            col = col.child(row(d, r, false, cx));
+        }
+    }
+    let plugin_rows = d.data.plugin_shortcuts.clone();
+    let mut plugins: Vec<&str> = Vec::new();
+    for r in &plugin_rows {
+        if !plugins.contains(&r.group.as_str()) {
+            plugins.push(&r.group);
+        }
+    }
+    for g in plugins {
+        let name = g.to_owned();
+        col = col.child(group_title(format!("Plugin {g}")).debug_selector(move || format!("plugin-shortcuts:{name}")));
+        for r in plugin_rows.iter().filter(|r| r.group == g) {
+            col = col.child(row(d, r, true, cx));
         }
     }
     let fixed = d.data.fixed.iter().map(|(keys, what)| {
