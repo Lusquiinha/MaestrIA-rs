@@ -1,7 +1,7 @@
 use chrono::NaiveDate;
 use mx_core::json::Obj;
 use mx_core::model::{TabKind, Tint};
-use mx_core::ports::{BoxFuture, TermKey};
+use mx_core::ports::{BoxFuture, TermKey, TermText};
 use serde_json::Value;
 
 use super::{BadgeUpdate, RfwUpdate, RpcError};
@@ -12,6 +12,12 @@ use crate::ui::dialogs::{FormAnswer, InputRequest, PickRequest};
 use crate::ui::form::PluginForm;
 
 pub type HostResult<'a, T> = BoxFuture<'a, Result<T, RpcError>>;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReadTerminal {
+    pub tab_id: Option<String>,
+    pub scrollback: usize,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SendText {
@@ -169,6 +175,7 @@ pub trait PluginHostApi: Send + Sync {
     fn chats(&self, plugin: &PluginInfo, day: NaiveDate) -> HostResult<'_, Vec<ChatJson>>;
     fn open_in_editor(&self, plugin: &PluginInfo, path: String, line: Option<i64>) -> HostResult<'_, ()>;
     fn send_text(&self, plugin: &PluginInfo, request: SendText) -> HostResult<'_, ()>;
+    fn read_terminal(&self, plugin: &PluginInfo, request: ReadTerminal) -> HostResult<'_, TermText>;
     fn open_claude(&self, plugin: &PluginInfo, request: OpenClaude) -> HostResult<'_, String>;
     fn open_shell(&self, plugin: &PluginInfo, request: OpenShell) -> HostResult<'_, String>;
     fn send_keys(&self, plugin: &PluginInfo, request: SendKeys) -> HostResult<'_, ()>;

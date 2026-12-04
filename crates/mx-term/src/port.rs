@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 
 use mx_core::persist::CursorShape;
-use mx_core::ports::{BoxFuture, Term, TermFactory};
+use mx_core::ports::{BoxFuture, Term, TermFactory, TermText};
 use mx_theme::TerminalPalette;
 
 use crate::ptyd::Ptyd;
@@ -66,6 +66,10 @@ impl Term for TerminalSession {
 
     fn exit_code(&self) -> Option<i32> {
         self.exit_status()
+    }
+
+    fn read_text(&self, scrollback: usize) -> TermText {
+        TerminalSession::read_text(self, scrollback)
     }
 }
 

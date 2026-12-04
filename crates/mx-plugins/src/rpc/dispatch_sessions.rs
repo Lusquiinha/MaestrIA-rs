@@ -4,8 +4,8 @@ use serde_json::Value;
 
 use super::dispatch::{need, obj};
 use super::keys::parse_keys;
-use super::params::{is_true, opt_text, text};
-use super::{OpenClaude, PluginHostApi, RpcError, SendKeys, SendText};
+use super::params::{is_true, opt_num, opt_text, text};
+use super::{OpenClaude, ReadTerminal, PluginHostApi, RpcError, SendKeys, SendText};
 use crate::permission::Permission;
 use crate::state::PluginInfo;
 
@@ -32,6 +32,7 @@ pub(super) async fn dispatch_sessions(
 ) -> Option<Result<Value, RpcError>> {
     Some(match method {
         "terminal.sendText" => send_text(api, p, params).await,
+        "terminal.read" => read(api, p, params).await,
         "terminal.sendKeys" => send_keys(api, p, params).await,
         "terminal.pasteClipboard" => paste_clipboard(api, p, params).await,
         "session.openClaude" => open_claude(api, p, params).await,
@@ -50,6 +51,20 @@ async fn send_text(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Res
     let request = SendText { text: text(params, "text")?, submit: is_true(params, "submit"), tab_id: opt_text(params, "tabId") };
     api.send_text(p, request).await?;
     Ok(Value::Null)
+}
+
+const MAX_SCROLLBACK: usize = 10_000;
+
+async fn read(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {
+    need(p, Permission::TerminalRead)?;
+    let scrollback = opt_num(params, "scrollback").map_or(0, |n| (n.max(0.0) as usize).min(MAX_SCROLLBACK));
+    let screen = api.read_terminal(p, ReadTerminal { tab_id: opt_text(params, "tabId"), scrollback }).await?;
+    Ok(serde_json::json!({
+        "text": screen.text,
+        "cursor": {"row": screen.cursor.0, "col": screen.cursor.1},
+        "rows": screen.rows,
+        "cols": screen.cols,
+    }))
 }
 
 async fn send_keys(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {

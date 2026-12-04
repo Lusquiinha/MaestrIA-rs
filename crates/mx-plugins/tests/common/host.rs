@@ -3,8 +3,9 @@ use std::sync::Mutex;
 use chrono::NaiveDate;
 use mx_plugins::host_json::{ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
 use mx_core::model::{TabKind, Tint};
+use mx_core::ports::TermText;
 use mx_plugins::rpc::{
-    CreatedSession, Dir, Edge, FloatContent, HostResult, PanePlace, ScreenCreate, StripEntry, OpenClaude, OpenShell, SendKeys, SendText, SidebarUpdate,
+    CreatedSession, Dir, Edge, FloatContent, HostResult, PanePlace, ScreenCreate, StripEntry, OpenClaude, OpenShell, ReadTerminal, SendKeys, SendText, SidebarUpdate,
     SuggestionCreated, TabOwner, ViewOpen, ViewUpdate,
 };
 use mx_plugins::ui::dialogs::{FormAnswer, InputRequest, PickRequest};
@@ -106,6 +107,10 @@ impl PluginHostApi for FakeHost {
     fn send_text(&self, _: &PluginInfo, r: SendText) -> HostResult<'_, ()> {
         self.rec(format!("send {:?}", r));
         done(Ok(()))
+    }
+    fn read_terminal(&self, _: &PluginInfo, r: ReadTerminal) -> HostResult<'_, TermText> {
+        self.rec(format!("read {:?}", r));
+        done(Ok(TermText { text: "oi".into(), cursor: (1, 2), rows: 24, cols: 80 }))
     }
     fn open_claude(&self, _: &PluginInfo, r: OpenClaude) -> HostResult<'_, String> {
         self.rec(format!("claude {:?}", r));

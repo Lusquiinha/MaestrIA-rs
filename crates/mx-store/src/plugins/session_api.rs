@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 
 use mx_core::model::{ClaudeStatus, TabKind, Tint};
-use mx_core::ports::BoxFuture;
+use mx_core::ports::{BoxFuture, TermText};
 use mx_core::text::clip_utf16;
 use mx_plugins::PluginInfo;
 use mx_plugins::rpc::keys::bad_keys;
 use mx_plugins::rpc::portrait::{not_claude, resolve_portrait};
-use mx_plugins::rpc::{OpenClaude, RpcError, SendKeys, SendText, TabOwner};
+use mx_plugins::rpc::{OpenClaude, ReadTerminal, RpcError, SendKeys, SendText, TabOwner};
 use serde_json::{Value, json};
 
 use super::Effect;
@@ -78,6 +78,15 @@ impl Store {
             self.submit(&id, &req.text);
         }
         Ok(())
+    }
+
+    pub(crate) fn plugin_read_terminal(&mut self, req: ReadTerminal) -> Result<TermText, RpcError> {
+        let id = self.session_tab(req.tab_id)?;
+        let t = self.tab(&id).ok_or_else(|| RpcError::no_tab(&id))?;
+        if t.is_passive() {
+            return Err(RpcError::invalid("a aba não é um terminal"));
+        }
+        Ok(self.terms.get(&id).map(|term| term.read_text(req.scrollback)).unwrap_or_default())
     }
 
     pub(crate) fn plugin_send_keys(&mut self, req: SendKeys) -> Result<BoxFuture<'static, ()>, RpcError> {

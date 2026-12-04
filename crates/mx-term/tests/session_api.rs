@@ -153,3 +153,28 @@ fn typed_text_an_empty_prompt_the_tip_and_menus_are_not_suggestions() {
     t.feed(TRUST_SCREEN);
     assert_eq!(t.prompt_suggestion(), None);
 }
+
+#[test]
+fn read_text_returns_the_screen_with_cursor_and_size() {
+    let t = idle();
+    t.feed(b"hello\r\nworld");
+    let read = t.read_text(0);
+    assert!(read.text.starts_with("hello\nworld\n"));
+    assert_eq!(read.text.split('\n').count(), usize::from(SIZE.rows));
+    assert_eq!(read.cursor, (1, 5));
+    assert_eq!((read.rows, read.cols), (SIZE.rows, SIZE.cols));
+}
+
+#[test]
+fn read_text_prepends_the_requested_scrollback() {
+    let t = idle();
+    for n in 0..15 {
+        t.feed(format!("line{n}\r\n").as_bytes());
+    }
+    let screen = t.read_text(0).text;
+    assert!(!screen.contains("line0\n"));
+    let rolled = t.read_text(3).text;
+    assert!(rolled.starts_with("line3\nline4\nline5\nline6\n"));
+    assert!(rolled.contains("line14"));
+    assert!(t.read_text(10_000).text.starts_with("line0\n"));
+}

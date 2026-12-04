@@ -613,6 +613,10 @@ impl TerminalSession {
         snap
     }
 
+    pub fn read_text(&self, scrollback: usize) -> mx_core::ports::TermText {
+        text::read_text(&self.shared.term.lock(), scrollback)
+    }
+
     pub fn row_text(&self, row: usize) -> String {
         text::row_text(&self.shared.term.lock(), row)
     }

@@ -2,8 +2,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use chrono::TimeDelta;
-use mx_core::model::{AgentInfo, ClaudeStatus, ContextUsage, TabKind, Tint};
-use mx_core::ports::TermKey;
+use mx_core::model::{AgentInfo, ClaudeStatus, ContextUsage, Doc, DocSource, TabKind, Tint};
+use mx_core::ports::{TermKey, TermText};
 use mx_plugins::{HostDispatcher, PluginInfo, PluginManifest, PluginState, RpcError};
 use serde_json::{Value, json};
 
@@ -497,4 +497,40 @@ async fn an_idle_claude_lists_its_prompt_suggestion_and_its_background_work() {
     rig.tm(&id).hooks.status = ClaudeStatus::Working;
     let busy = row(rpc(&mut rig, &p, "sessions.list", json!({})).await.unwrap());
     assert_eq!(busy["promptSuggestion"], Value::Null);
+}
+
+#[tokio::test]
+async fn terminal_read_returns_the_screen_of_the_given_or_focused_tab() {
+    let mut rig = Rig::new();
+    rig.s1();
+    let id = claude(&mut rig, "c1");
+    rig.terms.edit(&id, |l| l.screen = TermText { text: "oi".into(), cursor: (3, 4), rows: 24, cols: 80 });
+    let r = with(&["terminal.read"]);
+    let by_id = rpc(&mut rig, &r, "terminal.read", json!({"tabId": id, "scrollback": 50000})).await.unwrap();
+    assert_eq!(by_id, json!({"text": "oi", "cursor": {"row": 3, "col": 4}, "rows": 24, "cols": 80}));
+    assert_eq!(rig.terms.log(&id).read_scrollbacks, [10_000]);
+    rig.s.look(&id);
+    let focused = rpc(&mut rig, &r, "terminal.read", json!({})).await.unwrap();
+    assert_eq!(focused["text"], "oi");
+    assert_eq!(rig.terms.log(&id).read_scrollbacks, [10_000, 0]);
+}
+
+#[tokio::test]
+async fn terminal_read_needs_the_permission_and_refuses_non_terminal_tabs() {
+    let mut rig = Rig::new();
+    rig.s1();
+    let id = claude(&mut rig, "c1");
+    let denied = rpc(&mut rig, &with(&["terminal.write"]), "terminal.read", json!({"tabId": id})).await;
+    assert_eq!(denied.unwrap_err().message, "o manifesto não declara a permissão \"terminal.read\"");
+    rig.add_tab("leitor", "/repo", TabKind::Reader, "/repo", Some("leitor"));
+    rig.tm("leitor").doc = Some(Doc {
+        source: DocSource::File,
+        title: "t".into(),
+        text: String::new(),
+        path: None,
+        origin: None,
+        at: rig.now(),
+    });
+    let reader = rpc(&mut rig, &with(&["terminal.read"]), "terminal.read", json!({"tabId": "leitor"})).await;
+    assert_eq!(reader.unwrap_err().message, "a aba não é um terminal");
 }

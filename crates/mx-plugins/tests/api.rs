@@ -96,6 +96,7 @@ async fn gated_methods_need_their_permission() {
         ("window.notify", "notifications"),
         ("chats.list", "hooks"),
         ("terminal.sendText", "terminal.write"),
+        ("terminal.read", "terminal.read"),
         ("session.openClaude", "sessions.create"),
         ("session.openShell", "sessions.create"),
     ] {
@@ -310,4 +311,14 @@ async fn markdown_and_editor_and_send_text_pass_their_params() {
     assert_eq!(h.calls(), ["editor /a Some(12)"]);
     let (_, h) = call(FakeHost::default(), &p, "terminal.sendText", json!({"text": "ls", "submit": true})).await;
     assert_eq!(h.calls(), [r#"send SendText { text: "ls", submit: true, tab_id: None }"#]);
+}
+
+#[tokio::test]
+async fn terminal_read_clamps_scrollback_and_shapes_the_answer() {
+    let p = info(json!({"id": "p", "version": "1", "permissions": ["terminal.read"]}));
+    let (out, h) = call(FakeHost::default(), &p, "terminal.read", json!({"tabId": "t", "scrollback": 99999})).await;
+    assert_eq!(out.unwrap(), json!({"text": "oi", "cursor": {"row": 1, "col": 2}, "rows": 24, "cols": 80}));
+    assert_eq!(h.calls(), [r#"read ReadTerminal { tab_id: Some("t"), scrollback: 10000 }"#]);
+    let (_, h) = call(FakeHost::default(), &p, "terminal.read", json!({})).await;
+    assert_eq!(h.calls(), [r#"read ReadTerminal { tab_id: None, scrollback: 0 }"#]);
 }

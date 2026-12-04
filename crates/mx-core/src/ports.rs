@@ -98,6 +98,14 @@ pub trait TermInput {
     fn send_keys(&mut self, keys: Vec<TermKey>) -> BoxFuture<'static, ()>;
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TermText {
+    pub text: String,
+    pub cursor: (u16, u16),
+    pub rows: u16,
+    pub cols: u16,
+}
+
 pub trait Term: TermInput + Send {
     fn start_shell(&mut self, cwd: &str);
     fn start_command(&mut self, command: &str, cwd: &str, display: Option<&str>);
@@ -117,6 +125,9 @@ pub trait Term: TermInput + Send {
     }
     fn exited(&self) -> bool;
     fn exit_code(&self) -> Option<i32>;
+    fn read_text(&self, _scrollback: usize) -> TermText {
+        TermText::default()
+    }
 }
 
 pub trait TermFactory: Send + Sync {

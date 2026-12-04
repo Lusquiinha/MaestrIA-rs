@@ -5,6 +5,8 @@ use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::Term;
 use alacritty_terminal::term::cell::Flags;
 
+use mx_core::ports::TermText;
+
 use crate::links::local_path;
 
 pub(crate) fn viewport_point<T>(term: &Term<T>, col: usize, row: usize) -> Option<Point> {
@@ -103,6 +105,26 @@ pub(crate) fn link_text_at<T>(term: &Term<T>, col: usize, row: usize) -> Option<
         text.extend_from_slice(&row[skip..]);
     }
     Some(LinkText::Plain(text, column?))
+}
+
+pub(crate) fn read_text<T>(term: &Term<T>, scrollback: usize) -> TermText {
+    let rows = term.screen_lines();
+    let first = term.grid().topmost_line().0.max(-(scrollback.min(i32::MAX as usize) as i32));
+    let text = (first..rows as i32)
+        .map(|line| {
+            let mut chars = Vec::new();
+            push_row(term, Line(line), &mut chars);
+            chars.into_iter().collect::<String>().trim_end().to_owned()
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let cursor = term.grid().cursor.point;
+    TermText {
+        text,
+        cursor: (cursor.line.0.max(0) as u16, cursor.column.0 as u16),
+        rows: rows as u16,
+        cols: term.columns() as u16,
+    }
 }
 
 pub(crate) fn row_text<T>(term: &Term<T>, row: usize) -> String {

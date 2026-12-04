@@ -1,12 +1,13 @@
 use chrono::NaiveDate;
 use mx_plugins::host_json::{ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
 use mx_plugins::rpc::{
-    CreatedSession, Dir, Edge, FloatContent, HostResult, OpenClaude, OpenShell, PanePlace, PluginHostApi, RpcError,
+    CreatedSession, Dir, Edge, FloatContent, HostResult, OpenClaude, OpenShell, PanePlace, PluginHostApi, ReadTerminal, RpcError,
     ScreenCreate, SendKeys, SendText, SidebarUpdate, StripEntry, SuggestionCreated, TabOwner, ViewOpen, ViewUpdate,
 };
 use mx_plugins::ui::dialogs::{FormAnswer, InputRequest, PickRequest};
 use mx_plugins::ui::form::PluginForm;
 use mx_core::model::Tint;
+use mx_core::ports::TermText;
 use mx_plugins::PluginInfo;
 use serde_json::Value;
 use tokio::sync::oneshot;
@@ -133,6 +134,10 @@ impl PluginHostApi for PluginHost {
 
     fn send_text(&self, _: &PluginInfo, request: SendText) -> HostResult<'_, ()> {
         self.run(move |s| s.plugin_send_text(request))
+    }
+
+    fn read_terminal(&self, _: &PluginInfo, request: ReadTerminal) -> HostResult<'_, TermText> {
+        self.run(move |s| s.plugin_read_terminal(request))
     }
 
     fn open_claude(&self, _: &PluginInfo, request: OpenClaude) -> HostResult<'_, String> {

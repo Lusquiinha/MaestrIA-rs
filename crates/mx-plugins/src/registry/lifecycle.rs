@@ -39,7 +39,7 @@ pub const CAPABILITIES: [(&str, i64, bool); 32] = [
     ("tint", 1, true),
     ("screens", 1, true),
     ("layout", 1, true),
-    ("terminalRead", 1, false),
+    ("terminalRead", 1, true),
     ("appControl", 1, false),
     ("keybindings", 1, false),
     ("strip", 1, true),
