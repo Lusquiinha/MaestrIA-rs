@@ -250,6 +250,8 @@ pub enum LinkAction {
     Missing(String),
     Read(String),
     QuickLook(String),
+    OpenFolder(String),
+    Reveal(String),
 }
 
 impl LinkAction {
@@ -261,6 +263,11 @@ impl LinkAction {
             _ => None,
         }
     }
+}
+
+// macOS `open` launches bundles (`Foo.app`, `.bundle`, `.rtfd`) instead of browsing them.
+fn opening_would_run_it(dir: &str) -> bool {
+    cfg!(target_os = "macos") && Path::new(dir.trim_end_matches('/')).extension().is_some()
 }
 
 pub fn follow_link(href: &str, base: Option<&str>, home: Option<&str>) -> LinkAction {
@@ -277,6 +284,13 @@ pub fn follow_link(href: &str, base: Option<&str>, home: Option<&str>) -> LinkAc
         return LinkAction::Nothing;
     }
     let target = resolve_link_path(path, base, home);
+    if Path::new(&target).is_dir() {
+        return if opening_would_run_it(&target) {
+            LinkAction::Reveal(target)
+        } else {
+            LinkAction::OpenFolder(target)
+        };
+    }
     if !Path::new(&target).is_file() {
         return LinkAction::Missing(target);
     }

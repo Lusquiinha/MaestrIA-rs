@@ -102,6 +102,15 @@ fn links_open_externally_read_markdown_or_quick_look() {
 }
 
 #[test]
+fn a_link_to_an_existing_folder_opens_it_without_a_banner() {
+    let mut rig = session();
+    let dir = rig.mkdir("exp94950b");
+    rig.s.follow_link(&format!("{dir}/"), Some("s"), None);
+    assert_eq!(rig.s.banner(), None);
+    assert_eq!(*rig.notifier.links.lock().unwrap(), [format!("{dir}/")]);
+}
+
+#[test]
 fn a_maestria_link_goes_to_its_plugin_not_the_browser() {
     let mut rig = session();
     rig.s.follow_link("maestria://maestria.sessions/card/tab7", Some("s"), None);

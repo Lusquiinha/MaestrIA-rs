@@ -73,7 +73,8 @@ Spec: `docs/spec/03-claude-integration.md`. State dir is always a parameter (nev
   `.missing() .reload() .identity() .to_json() ::from_json` (text clipped at 128 Ki UTF-16).
 - `is_markdown_path`, `expand_home(path, home)`, `resolve_link_path(path, base, home)`,
   `decode_href(href)` (reader's percent-decode), `follow_link(href, base, home) -> LinkAction
-  ::{Nothing, OpenExternal, Missing, Read, QuickLook}` (`.problem()` = banner text).
+  ::{Nothing, OpenExternal, Missing, Read, QuickLook, OpenFolder, Reveal}` (`Reveal` = macOS bundle
+  dir; `.problem()` = banner text).
 - `parse_markdown(text) -> MdNode { kind: MdKind, children }` — comrak GFM (tables, tasklist,
   strike, autolink, footnotes, alerts, shortcodes, heading ids); `.plain_text()`;
   `markdown_options()`.
