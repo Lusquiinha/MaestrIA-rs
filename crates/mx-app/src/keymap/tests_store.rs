@@ -231,3 +231,32 @@ fn the_undo_key_brings_back_the_pane_a_new_shell_replaced() {
     run_action(&mut r.s, Action::UndoPanes);
     assert_eq!(r.s.banner(), Some(mx_store::NOTHING_TO_UNDO));
 }
+
+#[test]
+fn plugins_see_every_action_with_dialogs_and_closers_marked() {
+    use mx_store::AppActions;
+    let r = rig();
+    let listed = KeymapActions.list(&r.s);
+    assert_eq!(listed.len(), Action::ALL.len());
+    let marked = |pick: fn(&mx_store::AppActionInfo) -> bool| -> Vec<String> {
+        listed.iter().filter(|a| pick(a)).map(|a| a.id.clone()).collect()
+    };
+    assert_eq!(marked(|a| a.ui), ["task", "rename", "find", "search", "markdown", "settings"]);
+    assert_eq!(marked(|a| a.destructive), ["close", "close-settled", "restart", "restart-all"]);
+    let sidebar = listed.iter().find(|a| a.id == "sidebar").unwrap();
+    assert_eq!(sidebar.key, keymap_of(&r.s).first_label(Action::Sidebar));
+    assert_eq!(sidebar.label, Action::Sidebar.label());
+}
+
+#[test]
+fn plugins_run_plain_actions_but_not_dialogs_or_closers() {
+    use mx_store::AppActions;
+    let mut r = rig();
+    let id = shell(&mut r.s, "x");
+    KeymapActions.run(&mut r.s, "sidebar").unwrap();
+    assert!(r.s.prefs().sidebar_hidden);
+    assert!(KeymapActions.run(&mut r.s, "close").is_err());
+    assert!(KeymapActions.run(&mut r.s, "rename").is_err());
+    assert!(KeymapActions.run(&mut r.s, "voar").is_err());
+    assert!(r.s.tab(&id).is_some());
+}

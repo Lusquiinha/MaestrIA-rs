@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::{BadgeUpdate, RfwUpdate, RpcError};
 use crate::floats::FloatCorner;
-use crate::host_json::{ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
+use crate::host_json::{AppActionJson, ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
 use crate::state::PluginInfo;
 use crate::ui::dialogs::{FormAnswer, InputRequest, PickRequest};
 use crate::ui::form::PluginForm;
@@ -236,4 +236,20 @@ pub trait PluginHostApi: Send + Sync {
     fn sidebar_toggle(&self, plugin: &PluginInfo) -> HostResult<'_, ()>;
     fn strip_set(&self, plugin: &PluginInfo, items: Vec<StripEntry>) -> HostResult<'_, ()>;
     fn strip_clear(&self, plugin: &PluginInfo) -> HostResult<'_, ()>;
+    fn app_actions(&self, plugin: &PluginInfo) -> HostResult<'_, Vec<AppActionJson>>;
+    fn app_run(&self, plugin: &PluginInfo, id: String, args: Option<Value>) -> HostResult<'_, ()>;
+    fn app_settings_get(&self, plugin: &PluginInfo, key: Option<String>) -> HostResult<'_, Value>;
+    fn app_settings_set(&self, plugin: &PluginInfo, key: String, value: Value) -> HostResult<'_, ()>;
+    fn plugin_settings_get(&self, plugin: &PluginInfo, target: String, key: Option<String>) -> HostResult<'_, Value>;
+    fn plugin_settings_set(
+        &self,
+        plugin: &PluginInfo,
+        target: String,
+        key: String,
+        value: Option<Value>,
+    ) -> HostResult<'_, ()>;
+    fn app_close_tab(&self, plugin: &PluginInfo, tab_id: String, caller: Option<String>) -> HostResult<'_, ()>;
+    fn reader_open_file(&self, plugin: &PluginInfo, path: String) -> HostResult<'_, String>;
+    fn folder_add(&self, plugin: &PluginInfo, path: String) -> HostResult<'_, ()>;
+    fn folder_remove(&self, plugin: &PluginInfo, path: String) -> HostResult<'_, ()>;
 }

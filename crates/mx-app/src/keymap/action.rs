@@ -185,6 +185,17 @@ impl Action {
         self.info().group
     }
 
+    pub fn opens_ui(self) -> bool {
+        matches!(
+            self,
+            Action::Settings | Action::Task | Action::Rename | Action::FindInPane | Action::Search | Action::Markdown
+        )
+    }
+
+    pub fn closes_sessions(self) -> bool {
+        matches!(self, Action::Close | Action::CloseSettled | Action::Restart | Action::RestartAll)
+    }
+
     pub fn by_id(id: &str) -> Option<Action> {
         Action::ALL.into_iter().find(|a| a.id() == id)
     }

@@ -1,5 +1,5 @@
 use chrono::NaiveDate;
-use mx_plugins::host_json::{ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
+use mx_plugins::host_json::{AppActionJson, ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
 use mx_plugins::rpc::{
     CreatedSession, Dir, Edge, FloatContent, HostResult, OpenClaude, OpenShell, PanePlace, PluginHostApi, ReadTerminal, RpcError,
     ScreenCreate, SendKeys, SendText, SidebarUpdate, StripEntry, SuggestionCreated, TabOwner, ViewOpen, ViewUpdate,
@@ -396,5 +396,45 @@ impl PluginHostApi for PluginHost {
             s.clear_strip(&p);
             Ok(())
         })
+    }
+
+    fn app_actions(&self, _: &PluginInfo) -> HostResult<'_, Vec<AppActionJson>> {
+        self.run(|s| Ok(s.plugin_app_actions()))
+    }
+
+    fn app_run(&self, _: &PluginInfo, id: String, _args: Option<Value>) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_app_run(&id))
+    }
+
+    fn app_settings_get(&self, _: &PluginInfo, key: Option<String>) -> HostResult<'_, Value> {
+        self.run(move |s| s.plugin_app_settings_get(key.as_deref()))
+    }
+
+    fn app_settings_set(&self, _: &PluginInfo, key: String, value: Value) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_app_settings_set(&key, &value))
+    }
+
+    fn plugin_settings_get(&self, _: &PluginInfo, target: String, key: Option<String>) -> HostResult<'_, Value> {
+        self.run(move |s| s.plugin_settings_get(&target, key.as_deref()))
+    }
+
+    fn plugin_settings_set(&self, _: &PluginInfo, target: String, key: String, value: Option<Value>) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_settings_set(&target, &key, value))
+    }
+
+    fn app_close_tab(&self, _: &PluginInfo, tab_id: String, caller: Option<String>) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_close_any_tab(&tab_id, caller.as_deref()))
+    }
+
+    fn reader_open_file(&self, _: &PluginInfo, path: String) -> HostResult<'_, String> {
+        self.run(move |s| s.plugin_open_file(&path))
+    }
+
+    fn folder_add(&self, _: &PluginInfo, path: String) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_add_folder(&path))
+    }
+
+    fn folder_remove(&self, _: &PluginInfo, path: String) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_remove_folder(&path))
     }
 }

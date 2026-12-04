@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use chrono::NaiveDate;
-use mx_plugins::host_json::{ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
+use mx_plugins::host_json::{AppActionJson, ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
 use mx_core::model::{TabKind, Tint};
 use mx_core::ports::TermText;
 use mx_plugins::rpc::{
@@ -26,6 +26,7 @@ pub struct FakeHost {
     pub input_answer: Option<String>,
     pub float_shown: bool,
     pub screens: Vec<ScreenJson>,
+    pub actions: Vec<AppActionJson>,
 }
 
 fn done<'a, T: Send + 'a>(v: Result<T, RpcError>) -> HostResult<'a, T> {
@@ -291,6 +292,45 @@ impl PluginHostApi for FakeHost {
     }
     fn strip_clear(&self, _: &PluginInfo) -> HostResult<'_, ()> {
         self.rec("strip.clear".into());
+        done(Ok(()))
+    }
+    fn app_actions(&self, _: &PluginInfo) -> HostResult<'_, Vec<AppActionJson>> {
+        done(Ok(self.actions.clone()))
+    }
+    fn app_run(&self, _: &PluginInfo, id: String, args: Option<Value>) -> HostResult<'_, ()> {
+        self.rec(format!("app.run {id} {args:?}"));
+        done(Ok(()))
+    }
+    fn app_settings_get(&self, _: &PluginInfo, key: Option<String>) -> HostResult<'_, Value> {
+        self.rec(format!("settings.app.get {key:?}"));
+        done(Ok(Value::from("dark")))
+    }
+    fn app_settings_set(&self, _: &PluginInfo, key: String, value: Value) -> HostResult<'_, ()> {
+        self.rec(format!("settings.app.set {key} {value}"));
+        done(Ok(()))
+    }
+    fn plugin_settings_get(&self, _: &PluginInfo, target: String, key: Option<String>) -> HostResult<'_, Value> {
+        self.rec(format!("settings.plugin.get {target} {key:?}"));
+        done(Ok(Value::from(3)))
+    }
+    fn plugin_settings_set(&self, _: &PluginInfo, target: String, key: String, value: Option<Value>) -> HostResult<'_, ()> {
+        self.rec(format!("settings.plugin.set {target} {key} {value:?}"));
+        done(Ok(()))
+    }
+    fn app_close_tab(&self, _: &PluginInfo, tab: String, caller: Option<String>) -> HostResult<'_, ()> {
+        self.rec(format!("tab.close {tab} {caller:?}"));
+        done(Ok(()))
+    }
+    fn reader_open_file(&self, _: &PluginInfo, path: String) -> HostResult<'_, String> {
+        self.rec(format!("reader.openFile {path}"));
+        done(Ok("reader1".into()))
+    }
+    fn folder_add(&self, _: &PluginInfo, path: String) -> HostResult<'_, ()> {
+        self.rec(format!("folders.add {path}"));
+        done(Ok(()))
+    }
+    fn folder_remove(&self, _: &PluginInfo, path: String) -> HostResult<'_, ()> {
+        self.rec(format!("folders.remove {path}"));
         done(Ok(()))
     }
 }

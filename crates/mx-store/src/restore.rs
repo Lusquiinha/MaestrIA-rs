@@ -71,15 +71,16 @@ impl Store {
         self.restore_free_screens(&c.screens, &restored, c.current_screen);
     }
 
+    pub(crate) fn theme_known(&self, id: &str) -> bool {
+        mx_theme::built_in(id).is_some()
+            || self.plugin.registry.as_ref().is_some_and(|r| r.themes().extra().iter().any(|p| p.id == id))
+    }
+
     pub(crate) fn settle_theme(&mut self) {
-        let themes = self.plugin.registry.as_ref().map(mx_plugins::Plugins::themes);
-        let known = |id: &str| {
-            mx_theme::built_in(id).is_some() || themes.as_ref().is_some_and(|t| t.extra().iter().any(|p| p.id == id))
-        };
-        if known(&self.prefs.theme) {
+        if self.theme_known(&self.prefs.theme) {
             return;
         }
-        if let Some(to) = mx_theme::retired_alias(&self.prefs.theme).filter(|to| known(to)) {
+        if let Some(to) = mx_theme::retired_alias(&self.prefs.theme).filter(|to| self.theme_known(to)) {
             self.prefs.theme = to.to_owned();
             self.mark(Areas::PREFS);
         }

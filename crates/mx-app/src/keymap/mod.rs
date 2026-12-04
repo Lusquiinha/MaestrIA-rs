@@ -1,4 +1,5 @@
 mod action;
+mod app_actions;
 mod chord;
 mod dispatch;
 pub mod find;
@@ -13,6 +14,7 @@ mod tests_store;
 mod tests_mouse;
 
 pub use action::Action;
+pub use app_actions::KeymapActions;
 pub use chord::{
     LINUX, TerminalKey, check_chord, copy_chord, mouse_number, paste_chords, press_of,
     recorded_mouse, select_all_chord, terminal_key,

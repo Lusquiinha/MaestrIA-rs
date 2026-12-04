@@ -1,4 +1,5 @@
 mod active_tray;
+mod app_control;
 mod config;
 mod features;
 mod flows;

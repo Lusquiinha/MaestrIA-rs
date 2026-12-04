@@ -1,5 +1,6 @@
 mod api;
 mod dispatch;
+mod dispatch_app;
 mod dispatch_layout;
 mod dispatch_sessions;
 mod error;

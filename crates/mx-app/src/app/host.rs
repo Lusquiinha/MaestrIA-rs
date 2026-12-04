@@ -113,6 +113,7 @@ impl StoreHost {
             Err(err) => log::warn!("ptyd prune failed: {err}"),
         }
         crate::keymap::hotkey::drop_taken_hotkeys(&mut store);
+        store.set_app_actions(Arc::new(crate::keymap::KeymapActions));
         store.attach_plugins(plugins);
         store.start();
         store.start_plugins();

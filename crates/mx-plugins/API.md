@@ -56,7 +56,8 @@ MaestrIA mínima, e um plugin que pede uma mais nova é recusado ao carregar e m
   features_or_hotfixes, workspaces, chats, open_in_editor, send_text, read_terminal, send_keys, paste_clipboard,
   open_claude, open_shell, rename_session, tint_session, wake_session, hibernate_session, set_portrait, tab_owner(id),
   close_tab, suggestion_created, open_markdown, view_open/update/append_lines/clear_lines/close,
-  sidebar_update, float_show/update/hide. Params tipados: `SendText`, `SendKeys { keys: None = lista
+  sidebar_update, float_show/update/hide, e (com `app.control`) app_actions, app_run, app_settings_get/set,
+  plugin_settings_get/set, app_close_tab, reader_open_file, folder_add/remove. Params tipados: `SendText`, `SendKeys { keys: None = lista
   inválida }`, `OpenClaude { background }`, `OpenShell`, `ViewOpen { from, width, height }`, `ViewUpdate`,
   `SidebarUpdate { badge: BadgeUpdate }`, `FloatContent`, `SuggestionCreated`, `RfwUpdate`,
   `TabOwner { tab_id, kind, owner }`.
@@ -64,7 +65,7 @@ MaestrIA mínima, e um plugin que pede uma mais nova é recusado ao carregar e m
   `rpc::portrait::{resolve_portrait, not_claude}` (realpath dentro de pluginDir/dataDir, senão -32001).
 - `HostDispatcher::new(api)` (+`with_window_probe`) valida params/permissões e monta os resultados
   (`{tabId}`, `{open}`, `{shown}`…). `log`, `settings.get` e `command.busy` são atendidos pelo registro.
-- `host_json::{SessionJson, FolderJson, FeatureJson, WorkspaceJson, ChatJson}` → `to_json` no formato §2.5
+- `host_json::{SessionJson, FolderJson, FeatureJson, WorkspaceJson, ChatJson, AppActionJson}` → `to_json` no formato §2.5
   (+ `context` antes de `owner`); `context_json(Option<&ContextUsage>)` é o mesmo formato do evento.
 
 ## Modelos de UI (`ui`, `floats`, `rail`, `commands`, `suggestions`)

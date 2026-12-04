@@ -6,6 +6,7 @@ use mx_core::ports::BoxFuture;
 use serde_json::{Map, Value};
 
 use super::params::{badge, windows_flag, blocks_from, blocks_if_present, is_true, opt_num, opt_text, text};
+use super::dispatch_app::dispatch_app;
 use super::dispatch_layout::dispatch_layout;
 use super::dispatch_sessions::dispatch_sessions;
 use super::{
@@ -214,7 +215,10 @@ async fn dispatch(
             Some(out) => out,
             None => match dispatch_layout(api, p, method, params).await {
                 Some(out) => out,
-                None => dispatch_views(api, p, method, params).await,
+                None => match dispatch_app(api, p, method, params).await {
+                    Some(out) => out,
+                    None => dispatch_views(api, p, method, params).await,
+                },
             },
         },
     }

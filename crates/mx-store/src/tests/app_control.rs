@@ -1,0 +1,215 @@
+use std::sync::Arc;
+
+use mx_core::model::TabKind;
+use mx_core::persist::PaneOpen;
+use mx_plugins::Plugins;
+use serde_json::{Value, json};
+
+use super::Rig;
+use super::plugin_screen::write_plugin;
+use crate::{AppActionInfo, AppActions, Store};
+
+struct Actions;
+
+fn action(id: &str, ui: bool, destructive: bool) -> AppActionInfo {
+    AppActionInfo { id: id.into(), label: format!("rótulo {id}"), key: None, ui, destructive }
+}
+
+impl AppActions for Actions {
+    fn list(&self, _: &Store) -> Vec<AppActionInfo> {
+        vec![action("sidebar", false, false), action("settings", true, false), action("close", false, true)]
+    }
+
+    fn run(&self, store: &mut Store, id: &str) -> Result<(), String> {
+        match id {
+            "sidebar" => store.toggle_sidebar(),
+            "settings" => store.show_banner("abriu as configurações"),
+            "close" => store.close_focused(),
+            _ => return Err(format!("não há ação \"{id}\"")),
+        }
+        Ok(())
+    }
+}
+
+fn desk() -> Rig {
+    let mut rig = Rig::new();
+    let root = rig.mkdir("plugins");
+    let data = rig.mkdir("plugin-data");
+    write_plugin(
+        &root,
+        "tool",
+        json!({"id": "tool", "name": "Tool", "version": "1", "main": ["true"],
+            "contributes": {
+                "commands": [{"id": "oi", "title": "Tool: oi", "run": "echo oi"}],
+                "settings": [{"id": "depth", "title": "Profundidade", "type": "number", "default": 2}],
+            }}),
+    );
+    rig.s.attach_plugins(Plugins::with_dirs(root.into(), data.into()));
+    rig.s.set_app_actions(Arc::new(Actions));
+    rig.s1();
+    rig.panel("s");
+    rig.s.look("s");
+    rig
+}
+
+#[test]
+fn app_actions_lists_app_actions_then_plugin_commands() {
+    let rig = desk();
+    let listed: Vec<(String, String, bool, bool)> =
+        rig.s.plugin_app_actions().into_iter().map(|a| (a.id, a.source, a.ui, a.destructive)).collect();
+    assert_eq!(
+        listed,
+        [
+            ("sidebar".into(), "app".into(), false, false),
+            ("settings".into(), "app".into(), true, false),
+            ("close".into(), "app".into(), false, true),
+            ("tool/oi".into(), "tool".into(), false, false),
+        ]
+    );
+}
+
+#[test]
+fn app_run_runs_an_app_action() {
+    let mut rig = desk();
+    rig.s.plugin_app_run("sidebar").unwrap();
+    assert!(rig.s.prefs().sidebar_hidden);
+}
+
+#[test]
+fn app_run_refuses_ui_actions() {
+    let mut rig = desk();
+    let err = rig.s.plugin_app_run("settings").unwrap_err();
+    assert_eq!(err.message, "\"settings\" abre uma janela do app — plugin não roda essa ação");
+    assert_eq!(rig.s.banner(), None);
+}
+
+#[test]
+fn app_run_refuses_actions_that_close_or_restart() {
+    let mut rig = desk();
+    let err = rig.s.plugin_app_run("close").unwrap_err();
+    assert_eq!(err.message, "\"close\" fecha ou reinicia sessões — plugin não roda essa ação");
+    assert!(rig.s.tab("s").is_some());
+}
+
+#[test]
+fn app_run_refuses_unknown_ids() {
+    let mut rig = desk();
+    assert_eq!(rig.s.plugin_app_run("voar").unwrap_err().message, "não há ação \"voar\"");
+    assert_eq!(rig.s.plugin_app_run("tool/nada").unwrap_err().message, "não há comando \"tool/nada\"");
+}
+
+#[test]
+fn app_run_runs_plugin_command() {
+    let mut rig = desk();
+    let before = rig.s.tabs().len();
+    rig.s.plugin_app_run("tool/oi").unwrap();
+    assert_eq!(rig.s.tabs().len(), before + 1);
+    let opened = rig.s.tabs().last().unwrap();
+    assert_eq!(opened.kind, TabKind::Shell);
+}
+
+#[test]
+fn settings_app_get_returns_one_key_or_every_exposed_one() {
+    let rig = desk();
+    assert_eq!(rig.s.plugin_app_settings_get(Some("paneOpen")).unwrap(), json!("replace"));
+    let all = rig.s.plugin_app_settings_get(None).unwrap();
+    let keys: Vec<&str> = all.as_object().unwrap().keys().map(String::as_str).collect();
+    assert!(keys.contains(&"theme") && keys.contains(&"fontSize") && keys.contains(&"sidebarHidden"));
+    assert!(!keys.contains(&"shortcuts") && !keys.contains(&"plugins"));
+    assert_eq!(all["sidebarHidden"], json!(false));
+}
+
+#[test]
+fn settings_app_set_goes_through_the_same_setters() {
+    let mut rig = desk();
+    rig.s.plugin_app_settings_set("paneOpen", &json!("beside")).unwrap();
+    assert_eq!(rig.s.prefs().pane_open, PaneOpen::Beside);
+    rig.s.plugin_app_settings_set("fontSize", &json!(99)).unwrap();
+    assert_eq!(rig.s.prefs().typography.size, 24.0);
+    assert_eq!(rig.s.prefs().typography.mono, "Hack");
+    rig.s.plugin_app_settings_set("sidebarHidden", &json!(true)).unwrap();
+    assert!(rig.s.prefs().sidebar_hidden);
+}
+
+#[test]
+fn settings_app_set_rejects_unknown_key() {
+    let mut rig = desk();
+    let err = rig.s.plugin_app_settings_set("shortcuts", &json!({})).unwrap_err();
+    assert!(err.message.starts_with("não há a configuração \"shortcuts\""), "{}", err.message);
+    assert!(rig.s.plugin_app_settings_get(Some("plugins")).is_err());
+}
+
+#[test]
+fn settings_app_set_rejects_values_of_the_wrong_shape() {
+    let mut rig = desk();
+    assert_eq!(rig.s.plugin_app_settings_set("paneOpen", &json!("aqui")).unwrap_err().message, "\"paneOpen\" é replace, beside, below, auto ou mouse");
+    assert_eq!(rig.s.plugin_app_settings_set("sidebarHidden", &json!("sim")).unwrap_err().message, "\"sidebarHidden\" é true ou false");
+    assert_eq!(rig.s.plugin_app_settings_set("theme", &json!("nenhum")).unwrap_err().message, "não há tema \"nenhum\"");
+    assert_eq!(rig.s.prefs().pane_open, PaneOpen::Replace);
+}
+
+#[test]
+fn settings_plugin_get_and_set_go_through_the_plugin_settings() {
+    let mut rig = desk();
+    assert_eq!(rig.s.plugin_settings_get("tool", Some("depth")).unwrap(), json!(2));
+    rig.s.plugin_settings_set("tool", "depth", Some(json!(5))).unwrap();
+    assert_eq!(rig.s.plugin_settings_get("tool", None).unwrap(), json!({"depth": 5}));
+    assert_eq!(rig.s.prefs().plugins["settings"]["tool"]["depth"], json!(5));
+    rig.s.plugin_settings_set("tool", "depth", None).unwrap();
+    assert_eq!(rig.s.plugin_settings_get("tool", Some("depth")).unwrap(), json!(2));
+    assert_eq!(rig.s.plugin_settings_get("nada", None).unwrap_err().message, "não há plugin \"nada\"");
+    assert_eq!(
+        rig.s.plugin_settings_set("tool", "cor", Some(Value::Null)).unwrap_err().message,
+        "o plugin \"tool\" não tem a configuração \"cor\""
+    );
+}
+
+#[test]
+fn tab_close_closes_another_tab() {
+    let mut rig = desk();
+    rig.panel("outra");
+    rig.s.plugin_close_any_tab("outra", Some("s")).unwrap();
+    assert!(rig.s.tab("outra").is_none());
+    assert_eq!(rig.s.plugin_close_any_tab("outra", None).unwrap_err().message, "não há painel \"outra\"");
+}
+
+#[test]
+fn tab_close_refuses_callers_own_tab() {
+    let mut rig = desk();
+    let err = rig.s.plugin_close_any_tab("s", Some("s")).unwrap_err();
+    assert_eq!(err.message, "não dá pra fechar a própria aba");
+    rig.s.tab_aliases.insert("antiga".into(), "s".into());
+    assert!(rig.s.plugin_close_any_tab("s", Some("antiga")).is_err());
+    assert!(rig.s.plugin_close_any_tab("antiga", Some("s")).is_err());
+    assert!(rig.s.tab("s").is_some());
+}
+
+#[test]
+fn reader_open_file_opens_a_reader() {
+    let mut rig = desk();
+    let dir = rig.mkdir("docs");
+    let path = format!("{dir}/notas.md");
+    std::fs::write(&path, "# Notas").unwrap();
+    let id = rig.s.plugin_open_file(&path).unwrap();
+    let tab = rig.t(&id);
+    assert!(tab.is_reader());
+    assert_eq!(tab.doc.as_ref().unwrap().path.as_deref(), Some(path.as_str()));
+    let missing = format!("{dir}/nada.md");
+    assert_eq!(rig.s.plugin_open_file(&missing).unwrap_err().message, format!("não há arquivo \"{missing}\""));
+    assert_eq!(rig.s.plugin_open_file("notas.md").unwrap_err().message, "\"path\" precisa ser absoluto");
+}
+
+#[tokio::test]
+async fn folders_add_then_remove() {
+    let mut rig = desk();
+    let made = rig.mkdir("projeto");
+    rig.s.plugin_add_folder("~/projeto").unwrap();
+    rig.s.settle().await;
+    assert!(rig.s.find_folder(&made).is_some());
+    rig.s.plugin_remove_folder(&format!("{made}/")).unwrap();
+    assert!(rig.s.find_folder(&made).is_none());
+    let err = rig.s.plugin_remove_folder(&made).unwrap_err();
+    assert_eq!(err.message, format!("a pasta \"{made}\" não está na lateral"));
+    let err = rig.s.plugin_add_folder("/nao/existe").unwrap_err();
+    assert_eq!(err.message, "não há pasta \"/nao/existe\"");
+}

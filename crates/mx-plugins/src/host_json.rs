@@ -143,6 +143,29 @@ impl ScreenJson {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppActionJson {
+    pub id: String,
+    pub label: String,
+    pub key: Option<String>,
+    pub ui: bool,
+    pub destructive: bool,
+    pub source: String,
+}
+
+impl AppActionJson {
+    pub fn to_json(&self) -> Value {
+        let mut m = Map::new();
+        m.insert("id".into(), Value::from(self.id.clone()));
+        m.insert("label".into(), Value::from(self.label.clone()));
+        m.insert("key".into(), opt(&self.key));
+        m.insert("ui".into(), Value::from(self.ui));
+        m.insert("destructive".into(), Value::from(self.destructive));
+        m.insert("source".into(), Value::from(self.source.clone()));
+        Value::Object(m)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct FolderJson {
     pub name: String,
