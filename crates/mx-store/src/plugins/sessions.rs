@@ -89,6 +89,7 @@ impl Store {
             owner: t.owner.clone(),
             owner_tag: t.owner_tag.clone(),
             embedded: t.embedded,
+            screen: self.screen_of(t),
             activity: SessionActivity {
                 prompts: t.hooks.prompts as i64,
                 tools: t.hooks.tools as i64,

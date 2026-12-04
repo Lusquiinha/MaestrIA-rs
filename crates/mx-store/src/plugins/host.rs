@@ -1,8 +1,8 @@
 use chrono::NaiveDate;
-use mx_plugins::host_json::{ChatJson, FeatureJson, FolderJson, SessionJson, WorkspaceJson};
+use mx_plugins::host_json::{ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
 use mx_plugins::rpc::{
-    CreatedSession, FloatContent, HostResult, OpenClaude, OpenShell, PluginHostApi, RpcError, SendKeys, SendText,
-    SidebarUpdate, SuggestionCreated, TabOwner, ViewOpen, ViewUpdate,
+    CreatedSession, Dir, Edge, FloatContent, HostResult, OpenClaude, OpenShell, PanePlace, PluginHostApi, RpcError,
+    ScreenCreate, SendKeys, SendText, SidebarUpdate, StripEntry, SuggestionCreated, TabOwner, ViewOpen, ViewUpdate,
 };
 use mx_plugins::ui::dialogs::{FormAnswer, InputRequest, PickRequest};
 use mx_plugins::ui::form::PluginForm;
@@ -11,7 +11,7 @@ use mx_plugins::PluginInfo;
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use super::{DialogAsk, Reply};
+use super::{DialogAsk, Reply, StripBadge, StripItem};
 use crate::msg::{StoreMsg, StoreSender};
 use crate::store::Store;
 
@@ -255,6 +255,140 @@ impl PluginHostApi for PluginHost {
         let p = plugin.id.clone();
         self.run(move |s| {
             s.float_hide(&p, &id);
+            Ok(())
+        })
+    }
+
+    fn screen_create(&self, plugin: &PluginInfo, request: ScreenCreate) -> HostResult<'_, String> {
+        let p = plugin.id.clone();
+        self.run(move |s| s.create_screen(&p, &request.name, request.title, request.scoped).map_err(RpcError::invalid))
+    }
+
+    fn screen_delete(&self, plugin: &PluginInfo, id: String) -> HostResult<'_, ()> {
+        let p = plugin.id.clone();
+        self.run(move |s| s.delete_screen(&p, &id).map_err(RpcError::invalid))
+    }
+
+    fn screen_configure(&self, plugin: &PluginInfo, id: Option<String>, scoped: bool) -> HostResult<'_, ()> {
+        let p = plugin.id.clone();
+        self.run(move |s| s.configure_screen(&p, id.as_deref(), scoped).map_err(RpcError::invalid))
+    }
+
+    fn screens(&self, _: &PluginInfo) -> HostResult<'_, Vec<ScreenJson>> {
+        self.run(|s| {
+            Ok(s.screens()
+                .into_iter()
+                .map(|i| ScreenJson {
+                    id: i.id,
+                    title: i.title,
+                    owner: i.owner,
+                    current: i.current,
+                    scoped: i.scoped,
+                    tabs: i.tabs,
+                    focused: i.focused,
+                })
+                .collect())
+        })
+    }
+
+    fn screen_enter(&self, _: &PluginInfo, id: Option<String>) -> HostResult<'_, ()> {
+        self.run(move |s| s.enter_screen(id).map_err(RpcError::invalid))
+    }
+
+    fn move_to_screen(&self, _: &PluginInfo, tab_id: String, screen: Option<String>, follow: bool) -> HostResult<'_, ()> {
+        self.run(move |s| s.move_to_screen(&tab_id, screen, follow).map_err(RpcError::invalid))
+    }
+
+    fn layout_get(&self, _: &PluginInfo, screen: Option<Option<String>>) -> HostResult<'_, Value> {
+        self.run(move |s| s.plugin_layout_get(screen))
+    }
+
+    fn layout_set(&self, _: &PluginInfo, screen: Option<Option<String>>, tree: Value) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_layout_set(screen, &tree))
+    }
+
+    fn pane_focus(&self, _: &PluginInfo, tab_id: String) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_pane_focus(tab_id))
+    }
+
+    fn pane_focus_toward(&self, _: &PluginInfo, dir: Dir) -> HostResult<'_, ()> {
+        self.run(move |s| {
+            s.plugin_pane_toward(dir, false);
+            Ok(())
+        })
+    }
+
+    fn pane_swap_toward(&self, _: &PluginInfo, dir: Dir) -> HostResult<'_, ()> {
+        self.run(move |s| {
+            s.plugin_pane_toward(dir, true);
+            Ok(())
+        })
+    }
+
+    fn pane_place(&self, _: &PluginInfo, request: PanePlace) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_pane_place(request))
+    }
+
+    fn pane_unplace(&self, _: &PluginInfo, tab_id: String) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_pane_unplace(&tab_id))
+    }
+
+    fn pane_drop_at_edge(&self, _: &PluginInfo, tab_id: String, edge: Edge) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_pane_drop_at_edge(&tab_id, edge))
+    }
+
+    fn pane_zoom(&self, _: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_pane_zoom(tab_id.as_deref()))
+    }
+
+    fn pane_equalize(&self, _: &PluginInfo) -> HostResult<'_, ()> {
+        self.run(|s| {
+            s.equalize_panes();
+            Ok(())
+        })
+    }
+
+    fn pane_undo(&self, _: &PluginInfo) -> HostResult<'_, ()> {
+        self.run(|s| {
+            s.undo_panes();
+            Ok(())
+        })
+    }
+
+    fn pane_pin(&self, _: &PluginInfo, tab_id: String) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_pane_pin(&tab_id))
+    }
+
+    fn sidebar_show(&self, _: &PluginInfo, view: String) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_sidebar_show(&view))
+    }
+
+    fn sidebar_toggle(&self, _: &PluginInfo) -> HostResult<'_, ()> {
+        self.run(|s| {
+            s.toggle_sidebar();
+            Ok(())
+        })
+    }
+
+    fn strip_set(&self, plugin: &PluginInfo, items: Vec<StripEntry>) -> HostResult<'_, ()> {
+        let p = plugin.id.clone();
+        let items = items
+            .into_iter()
+            .map(|e| StripItem {
+                id: e.id,
+                label: e.label,
+                active: e.active,
+                badge: e.badge.as_deref().and_then(StripBadge::parse),
+                tooltip: e.tooltip,
+            })
+            .collect();
+        self.run(move |s| s.set_strip(&p, items).map_err(RpcError::invalid))
+    }
+
+    fn strip_clear(&self, plugin: &PluginInfo) -> HostResult<'_, ()> {
+        let p = plugin.id.clone();
+        self.run(move |s| {
+            s.clear_strip(&p);
             Ok(())
         })
     }

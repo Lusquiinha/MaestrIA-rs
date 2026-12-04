@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::{BadgeUpdate, RfwUpdate, RpcError};
 use crate::floats::FloatCorner;
-use crate::host_json::{ChatJson, FeatureJson, FolderJson, SessionJson, WorkspaceJson};
+use crate::host_json::{ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
 use crate::state::PluginInfo;
 use crate::ui::dialogs::{FormAnswer, InputRequest, PickRequest};
 use crate::ui::form::PluginForm;
@@ -105,6 +105,53 @@ pub struct TabOwner {
     pub owner: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Dir {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Edge {
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaceHow {
+    Replace,
+    Beside,
+    Below,
+    Auto,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PanePlace {
+    pub tab_id: String,
+    pub how: PlaceHow,
+    pub target: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StripEntry {
+    pub id: String,
+    pub label: String,
+    pub active: bool,
+    pub badge: Option<String>,
+    pub tooltip: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScreenCreate {
+    pub name: String,
+    pub title: Option<String>,
+    pub scoped: bool,
+}
+
 pub trait PluginHostApi: Send + Sync {
     fn show_banner(&self, plugin: &PluginInfo, text: String, sticky: bool) -> HostResult<'_, ()>;
     fn notify(&self, plugin: &PluginInfo, title: String, body: String) -> HostResult<'_, ()>;
@@ -154,4 +201,32 @@ pub trait PluginHostApi: Send + Sync {
     fn float_show(&self, plugin: &PluginInfo, request: FloatContent) -> HostResult<'_, ()>;
     fn float_update(&self, plugin: &PluginInfo, request: FloatContent) -> HostResult<'_, bool>;
     fn float_hide(&self, plugin: &PluginInfo, id: String) -> HostResult<'_, ()>;
+    fn screen_create(&self, plugin: &PluginInfo, request: ScreenCreate) -> HostResult<'_, String>;
+    fn screen_delete(&self, plugin: &PluginInfo, id: String) -> HostResult<'_, ()>;
+    fn screen_configure(&self, plugin: &PluginInfo, id: Option<String>, scoped: bool) -> HostResult<'_, ()>;
+    fn screens(&self, plugin: &PluginInfo) -> HostResult<'_, Vec<ScreenJson>>;
+    fn screen_enter(&self, plugin: &PluginInfo, id: Option<String>) -> HostResult<'_, ()>;
+    fn move_to_screen(
+        &self,
+        plugin: &PluginInfo,
+        tab_id: String,
+        screen: Option<String>,
+        follow: bool,
+    ) -> HostResult<'_, ()>;
+    fn layout_get(&self, plugin: &PluginInfo, screen: Option<Option<String>>) -> HostResult<'_, Value>;
+    fn layout_set(&self, plugin: &PluginInfo, screen: Option<Option<String>>, tree: Value) -> HostResult<'_, ()>;
+    fn pane_focus(&self, plugin: &PluginInfo, tab_id: String) -> HostResult<'_, ()>;
+    fn pane_focus_toward(&self, plugin: &PluginInfo, dir: Dir) -> HostResult<'_, ()>;
+    fn pane_swap_toward(&self, plugin: &PluginInfo, dir: Dir) -> HostResult<'_, ()>;
+    fn pane_place(&self, plugin: &PluginInfo, request: PanePlace) -> HostResult<'_, ()>;
+    fn pane_unplace(&self, plugin: &PluginInfo, tab_id: String) -> HostResult<'_, ()>;
+    fn pane_drop_at_edge(&self, plugin: &PluginInfo, tab_id: String, edge: Edge) -> HostResult<'_, ()>;
+    fn pane_zoom(&self, plugin: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, ()>;
+    fn pane_equalize(&self, plugin: &PluginInfo) -> HostResult<'_, ()>;
+    fn pane_undo(&self, plugin: &PluginInfo) -> HostResult<'_, ()>;
+    fn pane_pin(&self, plugin: &PluginInfo, tab_id: String) -> HostResult<'_, ()>;
+    fn sidebar_show(&self, plugin: &PluginInfo, view: String) -> HostResult<'_, ()>;
+    fn sidebar_toggle(&self, plugin: &PluginInfo) -> HostResult<'_, ()>;
+    fn strip_set(&self, plugin: &PluginInfo, items: Vec<StripEntry>) -> HostResult<'_, ()>;
+    fn strip_clear(&self, plugin: &PluginInfo) -> HostResult<'_, ()>;
 }

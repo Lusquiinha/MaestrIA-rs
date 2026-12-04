@@ -169,6 +169,7 @@ impl Store {
                 self.finish(done);
             }
         }
+        self.announce_layout();
     }
 
     fn finish(&mut self, done: Done) {

@@ -150,6 +150,7 @@ impl Store {
     pub(crate) fn mark(&mut self, areas: Areas) {
         if areas.intersects(Areas::PANES) {
             self.settle_zoom();
+            self.plugin.layout_dirty = true;
         }
         if !self.gone {
             self.changes.mark(areas);
@@ -163,6 +164,7 @@ impl Store {
     }
 
     pub fn take_changes(&mut self) -> Changes {
+        self.announce_layout();
         self.sync_eager();
         std::mem::take(&mut self.changes)
     }

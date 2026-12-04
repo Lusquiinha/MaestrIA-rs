@@ -1,6 +1,8 @@
 mod commands;
 mod free_screens;
 mod host;
+mod layout_api;
+mod layout_events;
 mod screen;
 mod session_api;
 mod sessions;
@@ -76,6 +78,8 @@ pub struct PluginUi {
     pub(crate) screens: screen::Screens,
     pub(crate) extras: session_api::SessionExtras,
     pub(crate) strip: Option<(String, Vec<StripItem>)>,
+    pub(crate) layout_dirty: bool,
+    pub(crate) announced_focus: Option<String>,
 }
 
 struct Listener(StoreSender);

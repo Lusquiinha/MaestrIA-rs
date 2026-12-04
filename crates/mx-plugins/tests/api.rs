@@ -236,6 +236,7 @@ fn session(id: &str, owner: Option<&str>, tag: Option<&str>) -> SessionJson {
         owner: owner.map(str::to_owned),
         owner_tag: tag.map(str::to_owned),
         embedded: false,
+        screen: None,
         activity: SessionActivity { prompts: 1, tools: 2, touched: vec![], last_prompt: None, last_message: None },
     }
 }
