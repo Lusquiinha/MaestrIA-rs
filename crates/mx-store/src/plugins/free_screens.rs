@@ -1,4 +1,5 @@
 use mx_core::layout::PaneNode;
+use mx_core::model::Tab;
 use mx_core::persist::SavedScreen;
 use mx_plugins::Permission;
 use serde_json::{Value, json};
@@ -32,7 +33,7 @@ fn valid_name(name: &str) -> bool {
 }
 
 impl Store {
-    pub fn create_screen(&mut self, plugin: &str, name: &str, title: Option<String>, scoped: bool) -> Result<String, String> {
+    pub fn create_screen(&mut self, plugin: &str, name: &str, title: Option<String>, scoped: Option<bool>) -> Result<String, String> {
         if !valid_name(name) {
             return Err(format!("nome de tela inválido: {name}"));
         }
@@ -45,13 +46,15 @@ impl Store {
                 if let Some(title) = title {
                     f.title = title;
                 }
-                f.scoped = scoped;
+                if let Some(scoped) = scoped {
+                    f.scoped = scoped;
+                }
             }
             None => self.plugin.screens.free.push(FreeScreen {
                 id: id.clone(),
                 plugin: plugin.to_owned(),
                 title: title.unwrap_or_else(|| name.to_owned()),
-                scoped,
+                scoped: scoped.unwrap_or(false),
             }),
         }
         self.save();
@@ -67,7 +70,14 @@ impl Store {
 
     pub fn configure_screen(&mut self, plugin: &str, id: Option<&str>, scoped: bool) -> Result<(), String> {
         match id {
-            None => self.plugin.screens.scoped_sessions = scoped.then(|| plugin.to_owned()),
+            None => {
+                let owner = self.plugin.screens.scoped_sessions.clone().filter(|o| self.owner_active(o));
+                match owner {
+                    Some(o) if o != plugin && scoped => return Err(format!("a tela de sessões já é do plugin {o}")),
+                    Some(o) if o != plugin => return Ok(()),
+                    _ => self.plugin.screens.scoped_sessions = scoped.then(|| plugin.to_owned()),
+                }
+            }
             Some(id) => {
                 self.own_free_screen(plugin, id)?;
                 if let Some(f) = self.plugin.screens.free.iter_mut().find(|f| f.id == id) {
@@ -178,6 +188,28 @@ impl Store {
         self.free_screen(id).is_some_and(|f| self.owner_active(&f.plugin))
     }
 
+    fn installed(&self, plugin: &str) -> bool {
+        self.plugin.registry.as_ref().is_none_or(|r| r.get(plugin).is_some())
+    }
+
+    pub(crate) fn hidden_screen_of<'a>(&self, t: &'a Tab) -> Option<&'a str> {
+        t.screen.as_deref().filter(|id| self.is_free(id) && !self.free_live(id))
+    }
+
+    pub(crate) fn kept(&self, t: &Tab) -> bool {
+        self.placed(t) || self.hidden_screen_of(t).is_some_and(|id| self.tree_of(Some(id)).is_some_and(|tree| tree.has(&t.id)))
+    }
+
+    pub(crate) fn release_hidden(&mut self, tab: &str) {
+        if !self.tab(tab).is_some_and(|t| self.hidden_screen_of(t).is_some()) {
+            return;
+        }
+        self.drop_parked(tab);
+        if let Some(t) = self.tab_mut(tab) {
+            t.screen = None;
+        }
+    }
+
     pub(crate) fn owner_active(&self, plugin: &str) -> bool {
         self.plugin.registry.as_ref().is_none_or(|r| r.get(plugin).is_some_and(|p| p.active()))
     }
@@ -223,6 +255,7 @@ impl Store {
         };
         let focus = focus.or_else(|| Some(tab.to_owned()));
         self.plugin.screens.parked.insert(screen.clone(), (Some(tree), focus));
+        self.layout_touched(screen.clone());
     }
 
     fn disband(&mut self, id: &str) {
@@ -261,9 +294,13 @@ impl Store {
 
     pub(crate) fn drop_orphan_screens(&mut self) {
         let orphans: Vec<String> =
-            self.plugin.screens.free.iter().filter(|f| !self.owner_active(&f.plugin)).map(|f| f.id.clone()).collect();
+            self.plugin.screens.free.iter().filter(|f| !self.installed(&f.plugin)).map(|f| f.id.clone()).collect();
         for id in orphans {
             self.disband(&id);
+        }
+        if self.plugin.screens.current.as_deref().is_some_and(|id| self.is_free(id) && !self.free_live(id)) {
+            self.enter(None);
+            self.save();
         }
         if self.plugin.screens.scoped_sessions.as_deref().is_some_and(|p| !self.owner_active(p)) {
             self.plugin.screens.scoped_sessions = None;
@@ -295,7 +332,7 @@ impl Store {
         resting.filter(|id| self.is_free(id)).map(str::to_owned)
     }
 
-    pub(crate) fn restore_free_screens(&mut self, saved: &[SavedScreen], restored: &[Option<String>], current: Option<String>) {
+    pub(crate) fn restore_free_screens(&mut self, saved: &[SavedScreen], restored: &[Option<String>]) {
         for s in saved {
             let layout = mx_core::persist::Layout { tree: s.tree.clone(), focused: s.focused, ..Default::default() };
             let parked = match mx_core::persist::restore_tree(&layout, restored) {
@@ -310,6 +347,9 @@ impl Store {
                 scoped: s.scoped,
             });
         }
+    }
+
+    pub(crate) fn enter_saved_screen(&mut self, current: Option<String>) {
         if let Some(id) = current.filter(|id| self.is_free(id)) {
             self.enter(Some(id));
         }

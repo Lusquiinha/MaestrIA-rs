@@ -96,8 +96,10 @@ async fn screen_create_returns_the_id() {
     assert_eq!(out.unwrap(), json!({"id": "p/foco"}));
     assert_eq!(
         host.calls(),
-        vec![r#"screen.create ScreenCreate { name: "foco", title: Some("Foco"), scoped: true }"#]
+        vec![r#"screen.create ScreenCreate { name: "foco", title: Some("Foco"), scoped: Some(true) }"#]
     );
+    let (_, host) = run("screen.create", json!({"name": "foco"})).await;
+    assert_eq!(host.calls(), vec![r#"screen.create ScreenCreate { name: "foco", title: None, scoped: None }"#]);
     let (out, _) = run("screen.create", json!({})).await;
     assert_eq!(out, Err(RpcError::required("name")));
 }

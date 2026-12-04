@@ -38,7 +38,7 @@ fn desk() -> Rig {
     rig.panel("left");
     rig.panel("right");
     split(&mut rig);
-    assert_eq!(rig.s.create_screen("desk", "2", None, false).unwrap(), "desk/2");
+    assert_eq!(rig.s.create_screen("desk", "2", None, Some(false)).unwrap(), "desk/2");
     rig
 }
 
@@ -139,14 +139,31 @@ fn deleting_a_screen_returns_its_tabs_to_sessions() {
 }
 
 #[tokio::test]
-async fn disabling_the_plugin_returns_its_tabs_to_sessions() {
+async fn disabling_the_plugin_hides_its_screens_until_it_comes_back() {
     let mut rig = desk_with_tabs();
-    let ids = rig.ids();
+    rig.s.toggle_pin("right");
     rig.s.set_plugin_enabled("desk", false);
     rig.s.settle().await;
-    all_back_in_sessions(&rig, &ids);
+    assert_eq!(rig.s.screen(), None);
     assert!(rig.s.screens().iter().all(|s| s.id.as_deref() != Some("desk/2")));
-    assert!(rig.s.config().screens.is_empty());
+    for id in rig.ids() {
+        assert_eq!(rig.s.screen_of(rig.t(&id)), None, "{id}");
+    }
+    let mut listed = rig.s.screens()[0].tabs.clone();
+    listed.sort();
+    assert_eq!(listed, ["a", "left", "right"]);
+    assert_eq!(rig.s.config().screens.len(), 1);
+    rig.s.touch();
+    assert!(rig.t("right").pinned);
+    rig.s.select("a");
+    assert!(rig.s.is_open("a"));
+    rig.s.set_plugin_enabled("desk", true);
+    rig.s.settle().await;
+    assert_eq!(rig.s.screen_of(rig.t("right")).as_deref(), Some("desk/2"));
+    assert_eq!(rig.s.screen_of(rig.t("a")), None);
+    assert_eq!(rig.s.tree_of(Some("desk/2")).map(|t| t.order()), Some(vec!["right".to_owned()]));
+    assert!(rig.s.is_open("a"));
+    assert!(rig.t("right").pinned);
 }
 
 fn saved_with_a_free_screen(rig: &mut Rig) -> String {
@@ -156,7 +173,7 @@ fn saved_with_a_free_screen(rig: &mut Rig) -> String {
         rig.add_tab(name, &repo, TabKind::Claude, &repo, Some(name));
     }
     split(rig);
-    rig.s.create_screen("desk", "2", Some("Dois".into()), true).unwrap();
+    rig.s.create_screen("desk", "2", Some("Dois".into()), Some(true)).unwrap();
     rig.s.enter_screen(Some("desk/2".into())).unwrap();
     rig.s.select("a");
     rig.s.move_to_screen("right", Some("desk/2".into()), false).unwrap();
@@ -309,7 +326,46 @@ fn screens_lists_sessions_plugin_screens_and_free_screens() {
     assert_eq!(list[2].tabs, ["right"]);
     assert_eq!(list[2].owner.as_deref(), Some("desk"));
     assert_eq!(list[2].focused.as_deref(), Some("right"));
-    assert!(rig.s.create_screen("desk", "nome inválido", None, false).is_err());
-    assert_eq!(rig.s.create_screen("desk", "2", Some("Dois".into()), true).unwrap(), "desk/2");
+    assert!(rig.s.create_screen("desk", "nome inválido", None, Some(false)).is_err());
+    assert_eq!(rig.s.create_screen("desk", "2", Some("Dois".into()), Some(true)).unwrap(), "desk/2");
     assert_eq!(rig.s.screens().len(), 3);
+}
+
+#[test]
+fn pinned_tabs_on_free_screens_keep_their_pin_after_restart() {
+    let mut rig = Rig::new();
+    let root = plugins_dir(&rig);
+    attach(&mut rig, &root);
+    saved_with_a_free_screen(&mut rig);
+    rig.s.toggle_pin("a");
+    rig.s.toggle_pin("right");
+    rig.s.enter_screen(None).unwrap();
+    let back = restarted(rig.s.config().to_json_string(), &root);
+    let pinned: Vec<String> = back.s.tabs().iter().filter(|t| t.pinned).map(|t| back.s.title_of(&t.id)).collect();
+    assert_eq!(pinned, ["right", "a"]);
+}
+
+#[test]
+fn another_plugin_cannot_clear_or_take_the_sessions_scope() {
+    let mut rig = desk();
+    rig.s.configure_screen("desk", None, true).unwrap();
+    rig.s.configure_screen("git", None, false).unwrap();
+    assert!(rig.s.screen_scoped());
+    let err = rig.s.configure_screen("git", None, true).unwrap_err();
+    assert_eq!(err, "a tela de sessões já é do plugin desk");
+    rig.s.configure_screen("desk", None, false).unwrap();
+    assert!(!rig.s.screen_scoped());
+    rig.s.configure_screen("git", None, true).unwrap();
+    assert!(rig.s.screen_scoped());
+}
+
+#[test]
+fn creating_an_existing_screen_keeps_scoped_unless_given() {
+    let mut rig = desk();
+    rig.s.create_screen("desk", "2", None, Some(true)).unwrap();
+    rig.s.create_screen("desk", "2", Some("Dois".into()), None).unwrap();
+    let info = rig.s.screens().into_iter().find(|s| s.id.as_deref() == Some("desk/2")).unwrap();
+    assert_eq!((info.title.as_str(), info.scoped), ("Dois", true));
+    rig.s.create_screen("desk", "2", None, Some(false)).unwrap();
+    assert!(!rig.s.screens().into_iter().any(|s| s.scoped));
 }

@@ -40,7 +40,7 @@ fn mount(cx: &mut TestAppContext, setup: impl FnOnce(&mut Store)) -> (Tabs, &mut
     let folder = Folder::new("/repo", "repo");
     let here = store.open_shell(&folder, None, None, None, None);
     let away = store.open_shell(&folder, None, None, None, None);
-    store.create_screen("desk", "2", None, true).unwrap();
+    store.create_screen("desk", "2", None, Some(true)).unwrap();
     store.move_to_screen(&away, Some("desk/2".into()), false).unwrap();
     setup(&mut store);
     let rt = r.rt;

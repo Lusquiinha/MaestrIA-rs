@@ -67,8 +67,9 @@ impl Store {
         self.plugin.screens.scoped_sessions = c.scoped_sessions;
         let layout = c.layout.unwrap_or_default();
         let restored = self.restore_panes(&layout);
+        self.restore_free_screens(&c.screens, &restored);
         self.restore_sessions_tree(&layout, &restored);
-        self.restore_free_screens(&c.screens, &restored, c.current_screen);
+        self.enter_saved_screen(c.current_screen);
     }
 
     pub(crate) fn theme_known(&self, id: &str) -> bool {

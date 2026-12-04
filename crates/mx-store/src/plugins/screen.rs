@@ -80,7 +80,8 @@ impl Store {
     }
 
     pub(crate) fn drop_parked(&mut self, id: &str) {
-        for (tree, focus) in self.plugin.screens.parked.values_mut() {
+        let mut touched = Vec::new();
+        for (screen, (tree, focus)) in self.plugin.screens.parked.iter_mut() {
             if !tree.as_ref().is_some_and(|t| t.has(id)) {
                 continue;
             }
@@ -88,11 +89,16 @@ impl Store {
             if focus.as_deref() == Some(id) {
                 *focus = None;
             }
+            touched.push(screen.clone());
+        }
+        for screen in touched {
+            self.layout_touched(screen);
         }
     }
 
     pub(crate) fn enter_screen_of(&mut self, tab: &str) {
         if self.has_tab(tab) {
+            self.release_hidden(tab);
             self.claim_for_free_screen(tab);
             let screen = self.screen_of_id(tab);
             self.enter(screen);

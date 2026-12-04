@@ -79,7 +79,7 @@ fn layout_set_replaces_the_current_tree_and_keeps_a_valid_focus() {
 #[test]
 fn layout_set_on_another_screen_leaves_the_current_one_alone() {
     let mut rig = desk();
-    rig.s.create_screen("desk", "2", None, false).unwrap();
+    rig.s.create_screen("desk", "2", None, Some(false)).unwrap();
     rig.s.move_to_screen("third", Some("desk/2".into()), false).unwrap();
     rig.s.plugin_layout_set(Some(Some("desk/2".into())), &json!("third")).unwrap();
     assert_eq!(rig.s.order(), ["left", "right"]);
@@ -91,7 +91,7 @@ fn layout_set_on_another_screen_leaves_the_current_one_alone() {
 #[test]
 fn layout_set_rejects_tabs_from_another_screen() {
     let mut rig = desk();
-    rig.s.create_screen("desk", "2", None, false).unwrap();
+    rig.s.create_screen("desk", "2", None, Some(false)).unwrap();
     rig.s.move_to_screen("third", Some("desk/2".into()), false).unwrap();
     let current = rig.s.plugin_layout_get(None).unwrap();
     let other = rig.s.plugin_layout_get(Some(Some("desk/2".into()))).unwrap();
@@ -137,7 +137,7 @@ fn layout_changed_is_coalesced() {
 #[test]
 fn sessions_list_has_screen_and_kind() {
     let mut rig = desk();
-    rig.s.create_screen("desk", "2", None, false).unwrap();
+    rig.s.create_screen("desk", "2", None, Some(false)).unwrap();
     rig.s.move_to_screen("right", Some("desk/2".into()), false).unwrap();
     let list: Vec<Value> = rig.s.session_list().iter().map(|s| s.to_json("desk", false)).collect();
     let find = |id: &str| list.iter().find(|j| j["id"] == id).unwrap().clone();
@@ -186,4 +186,21 @@ fn sidebar_show_checks_the_plugin_exists() {
     assert!(rig.s.prefs.sidebar_hidden);
     rig.s.plugin_sidebar_show("sessions").unwrap();
     assert!(!rig.s.prefs.sidebar_hidden);
+}
+
+#[test]
+fn layout_changed_names_each_screen_that_changed() {
+    let mut rig = desk();
+    rig.s.create_screen("desk", "2", None, None).unwrap();
+    within(&mut rig, |s| s.move_to_screen("third", Some("desk/2".into()), false).unwrap());
+    assert!(events(&rig, "layout.changed").contains(&json!({"screen": "desk/2"})));
+    clear(&rig);
+    within(&mut rig, |s| s.plugin_layout_set(Some(Some("desk/2".into())), &Value::Null).unwrap());
+    assert_eq!(events(&rig, "layout.changed"), [json!({"screen": "desk/2"})]);
+    clear(&rig);
+    within(&mut rig, |s| {
+        s.equalize_panes();
+        s.move_to_screen("left", Some("desk/2".into()), false).unwrap();
+    });
+    assert_eq!(events(&rig, "layout.changed"), [json!({"screen": null}), json!({"screen": "desk/2"})]);
 }

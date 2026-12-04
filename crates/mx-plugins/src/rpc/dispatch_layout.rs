@@ -132,7 +132,7 @@ async fn run(api: &dyn PluginHostApi, p: &PluginInfo, method: &str, params: &Obj
     match method {
         "screen.create" => {
             let request =
-                ScreenCreate { name: text(params, "name")?, title: opt_text(params, "title"), scoped: is_true(params, "scoped") };
+                ScreenCreate { name: text(params, "name")?, title: opt_text(params, "title"), scoped: params.get("scoped").and_then(Value::as_bool) };
             Ok(obj(&[("id", Value::from(api.screen_create(p, request).await?))]))
         }
         "screen.delete" => api.screen_delete(p, text(params, "id")?).await.map(|_| Value::Null),

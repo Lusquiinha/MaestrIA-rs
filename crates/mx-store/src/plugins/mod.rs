@@ -81,7 +81,7 @@ pub struct PluginUi {
     pub(crate) screens: screen::Screens,
     pub(crate) extras: session_api::SessionExtras,
     pub(crate) strip: Option<(String, Vec<StripItem>)>,
-    pub(crate) layout_dirty: bool,
+    pub(crate) layout_dirty: Vec<Option<String>>,
     pub(crate) announced_focus: Option<String>,
     pub(crate) app_actions: Option<Arc<dyn AppActions>>,
 }

@@ -150,7 +150,7 @@ impl Store {
     pub(crate) fn mark(&mut self, areas: Areas) {
         if areas.intersects(Areas::PANES) {
             self.settle_zoom();
-            self.plugin.layout_dirty = true;
+            self.layout_touched(self.plugin.screens.current.clone());
         }
         if !self.gone {
             self.changes.mark(areas);

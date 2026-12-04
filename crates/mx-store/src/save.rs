@@ -15,7 +15,7 @@ impl Store {
         let stale: Vec<String> = self
             .tabs
             .iter()
-            .filter(|t| t.pinned && !self.placed(t))
+            .filter(|t| t.pinned && !self.kept(t))
             .map(|t| t.id.clone())
             .collect();
         for id in stale {

@@ -155,7 +155,7 @@ pub struct StripEntry {
 pub struct ScreenCreate {
     pub name: String,
     pub title: Option<String>,
-    pub scoped: bool,
+    pub scoped: Option<bool>,
 }
 
 pub trait PluginHostApi: Send + Sync {

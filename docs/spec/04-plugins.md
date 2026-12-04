@@ -464,9 +464,9 @@ All need `layout` (checked before the params). A **screen id** is `null` = sessi
 
 | method | params | result | notes / errors |
 |---|---|---|---|
-| `screen.create` | `name`*, `title?`, `scoped?` | `{id}` (`"<pluginId>/<name>"`) | name matches `^[A-Za-z0-9._-]{1,32}$`; creating again updates `title` (when given) and `scoped`. New tabs opened while a free screen is current land on it. Free screens persist in `config.json` (`screens`, `currentScreen`); they vanish (tabs go to sessions, nothing closes) when the plugin is disabled or uninstalled |
+| `screen.create` | `name`*, `title?`, `scoped?` | `{id}` (`"<pluginId>/<name>"`) | name matches `^[A-Za-z0-9._-]{1,32}$`; creating again updates `title` and `scoped`, each only when given. New tabs opened while a free screen is current land on it. Free screens persist in `config.json` (`screens`, `currentScreen`). While the plugin is installed but inactive (disabled, manifest error, no `main` for this system) its free screens are hidden: the app leaves them, their tabs count as sessions (`screen` kept) and come back with the plugin; a hidden tab opened or laid out on sessions in the meantime stays there. Uninstalling the plugin drops its free screens (tabs go to sessions, nothing closes) |
 | `screen.delete` | `id`* | `null` | only the plugin's own free screens; its tabs return to sessions; if current, the app enters sessions first |
-| `screen.configure` | `id` (string or `null`)*, `scoped?` | `null` | `null` = sessions; only sessions or the plugin's own free screens. `scoped: true` makes the sessions sidebar show only the tabs of the current screen |
+| `screen.configure` | `id` (string or `null`)*, `scoped?` | `null` | `null` = sessions; only sessions or the plugin's own free screens. `scoped: true` makes the sessions sidebar show only the tabs of the current screen. Sessions scoping belongs to the plugin that set it while that plugin is active: another plugin's `scoped: true` → -32602 `a tela de sessões já é do plugin <id>`, its `scoped: false` changes nothing |
 | `screen.list` | — | `[{id, title, owner, current, scoped, tabs:[tabId], focused}]` | sessions first (`id: null`, title `Sessões`), then plugin own screens of active plugins, then free screens; `tabs` in tree order first; `focused` = tab id or `null` |
 | `screen.enter` | `id` (string or `null`)* | `null` | an own screen with an empty tree opens its home command |
 | `tab.moveToScreen` | `tabId`*, `screen` (string or `null`)*, `follow?` | `null` | target must be sessions or a live free screen; the tab leaves its tree and is placed on the target; `follow: true` also switches to it. Emits `tab.screenChanged` |
@@ -545,7 +545,7 @@ Non-claude tabs (reader/setup/plugin) report `unknown`.
 | `session.renamed` | `tabId`, `title` (non-passive tabs) | `onSession` | — |
 | `screen.changed` | `from`, `to` (screen ids, `null` = sessions) | none: only plugins already running | layout |
 | `tab.screenChanged` | `tabId`, `from`, `to` (`null` = sessions); sent by `tab.moveToScreen` (when the screen really changes) and when a free screen is deleted | none | layout |
-| `layout.changed` | `screen` (the current screen id); once per UI action or message, also after `screen.changed` | none | layout |
+| `layout.changed` | `screen` (id of a screen whose tree changed, `null` = sessions); once per changed screen per UI action or message, including parked screens (`layout.set`, `tab.moveToScreen`), also after `screen.changed` | none | layout |
 | `focus.changed` | `tabId` (`null` when focus clears), `screen`; only when the focused tab differs from the last announced | none | layout |
 | `sidebar.shown` | — | n/a: sent via `tell` only if up; otherwise `wake` + sent from `onReady` | — |
 | `sidebar.hidden` | — | only if up | — |
