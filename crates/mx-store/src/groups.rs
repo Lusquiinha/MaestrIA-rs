@@ -153,6 +153,7 @@ impl Store {
             .as_ref()
             .and_then(|t| layout::from_json(t, &at))
             .or_else(|| Some(PaneNode::leaf(&first)));
+        self.own_current_tree();
         self.focused = self.order().into_iter().next();
         self.forget_layout_history();
         for id in self.open_pane_ids() {

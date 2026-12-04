@@ -256,15 +256,8 @@ impl Store {
         let Some(here) = self.plugin.screens.current.clone().filter(|id| self.free_live(id)) else {
             return;
         };
-        let loose = self
-            .tab(tab)
-            .is_some_and(|t| self.screens_of(t) == [None] && !self.tree_of(None).is_some_and(|tree| tree.has(tab)));
-        if loose {
-            self.spell_out(tab);
-            self.reseat(tab, |ms| {
-                ms.retain(|m| m.screen.is_some());
-                ms.push(Membership::on(Some(here)));
-            });
+        if self.adrift_in_sessions(tab) {
+            self.claim(tab, Some(here));
         }
     }
 

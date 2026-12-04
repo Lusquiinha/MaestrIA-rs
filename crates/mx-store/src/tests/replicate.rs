@@ -315,3 +315,41 @@ fn closing_a_replicated_pane_tells_layout_plugins() {
     rig.s.close_focused();
     assert_eq!(events(&rig, "tab.screensChanged"), [json!({"tabId": "right", "screens": ["desk/2"]})]);
 }
+
+#[test]
+fn opening_a_group_puts_its_panes_on_the_current_screen() {
+    let mut rig = desk();
+    let group = rig.s.save_group("par").unwrap();
+    rig.s.move_to_screen("right", d2(), false).unwrap();
+    rig.s.open_group(&group);
+    assert_eq!(rig.s.order().len(), 2);
+    for id in rig.s.order() {
+        assert!(rig.s.is_on(rig.t(&id), None), "{id}");
+    }
+    let mut listed = rig.s.screens()[0].tabs.clone();
+    listed.sort();
+    assert_eq!(listed, ["left", "right"]);
+}
+
+#[test]
+fn a_saved_tree_holding_a_tab_of_another_screen_makes_it_a_member_on_load() {
+    let mut rig = Rig::new();
+    let root = plugins_dir(&rig);
+    attach(&mut rig, &root);
+    let repo = rig.mkdir("repo");
+    rig.folder(&repo, "repo");
+    for name in ["left", "right"] {
+        rig.add_tab(name, &repo, mx_core::model::TabKind::Claude, &repo, Some(name));
+    }
+    split(&mut rig);
+    rig.s.create_screen("desk", "2", None, None).unwrap();
+    rig.s.add_to_screen("right", d2()).unwrap();
+    let mut config = rig.s.config().to_json();
+    for pane in config["layout"]["panes"].as_array_mut().unwrap() {
+        pane.as_object_mut().unwrap().remove("screens");
+    }
+    let back = restarted(config.to_string(), &root);
+    let right = back.s.tabs().iter().find(|t| back.s.title_of(&t.id) == "right").unwrap();
+    assert!(back.s.tree_of(Some("desk/2")).is_some_and(|t| t.has(&right.id)));
+    assert_eq!(back.s.screens_of(right), [None, d2()]);
+}

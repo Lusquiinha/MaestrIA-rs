@@ -69,6 +69,7 @@ impl Store {
         let restored = self.restore_panes(&layout);
         self.restore_free_screens(&c.screens, &restored);
         self.restore_sessions_tree(&layout, &restored);
+        self.own_every_tree();
         self.enter_saved_screen(c.current_screen);
     }
 

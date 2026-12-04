@@ -106,6 +106,47 @@ impl Store {
         self.reseat(tab, |ms| ms.retain(|m| m.screen != *screen));
     }
 
+    pub(crate) fn adrift_in_sessions(&self, tab: &str) -> bool {
+        self.tab(tab).is_some_and(|t| self.screens_of(t) == [None] && !self.tree_of(None).is_some_and(|tree| tree.has(tab)))
+    }
+
+    pub(crate) fn claim(&mut self, tab: &str, screen: Option<String>) {
+        self.spell_out(tab);
+        self.reseat(tab, |ms| {
+            ms.retain(|m| m.screen.is_some());
+            ms.push(Membership::on(screen));
+        });
+    }
+
+    pub(crate) fn own_current_tree(&mut self) {
+        let here = self.plugin.screens.current.clone();
+        let strangers: Vec<String> = self.order().into_iter().filter(|id| !self.here_id(id)).collect();
+        for id in strangers {
+            if self.adrift_in_sessions(&id) {
+                self.claim(&id, here.clone());
+            } else {
+                self.join(&id, &here);
+            }
+        }
+    }
+
+    pub(crate) fn own_every_tree(&mut self) {
+        let mut screens = vec![self.plugin.screens.current.clone()];
+        screens.extend(self.plugin.screens.parked.keys().cloned());
+        for screen in screens {
+            let strangers: Vec<String> = self
+                .tree_of(screen.as_deref())
+                .map(|t| t.order())
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|id| self.tab(id).is_some_and(|t| !self.is_on(t, screen.as_deref())))
+                .collect();
+            for id in strangers {
+                self.join(&id, &screen);
+            }
+        }
+    }
+
     pub(crate) fn shared_here(&self, tab: &str) -> bool {
         self.tab(tab).is_some_and(|t| self.here(t) && self.screens_of(t).len() > 1)
     }
