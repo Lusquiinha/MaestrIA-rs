@@ -101,6 +101,10 @@ Group(idx of 4)} chosen_tint_of reading() last_import() matches(t) hits() has_hi
   only plugin screens follow the sidebar, leaving one returns to the last free (or sessions) screen. Free screens,
   their trees and the current one are saved; a disabled/uninstalled plugin's free screens hand their tabs to
   sessions. `screen.changed` and `tab.screenChanged` go to plugins with `layout`.
+- Sidebar strip (one row above the sessions list, one plugin at a time): `set_strip(plugin, Vec<StripItem>)` (error if
+  another active plugin holds it) `clear_strip(plugin) strip() -> Option<(owner, &[StripItem])> strip_clicked(item)`
+  → `view.action {viewId: "strip", action: item}` to the owner. `StripBadge` = `waiting`/`working`. Gone with the
+  plugin. A scoped screen (`screen_scoped`) lists only the tabs whose `screen_of` is the current screen.
 
 ## Test fakes (`testing`)
 `FakeClock`, `FakeTerms` (+`TermLog`, `give_pid`, `exit`), `FakeNotifier`, `FakeBus`, `FakeHooks`.

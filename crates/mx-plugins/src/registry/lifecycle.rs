@@ -42,7 +42,7 @@ pub const CAPABILITIES: [(&str, i64, bool); 32] = [
     ("terminalRead", 1, false),
     ("appControl", 1, false),
     ("keybindings", 1, false),
-    ("strip", 1, false),
+    ("strip", 1, true),
 ];
 
 pub const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(10);

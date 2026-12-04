@@ -29,6 +29,7 @@ pub struct Ctx<'a> {
     pub now: Instant,
     pub row_hint: Option<&'a mx_store::DropHint>,
     pub lifted: Option<&'a RowPlace>,
+    pub scope: Option<Option<String>>,
 }
 
 impl Ctx<'_> {
@@ -48,8 +49,12 @@ impl Ctx<'_> {
         reveal(self.hover.opacity(key, self.now), child)
     }
 
+    pub fn in_scope(&self, t: &Tab) -> bool {
+        self.scope.as_ref().is_none_or(|here| self.store.screen_of(t) == *here)
+    }
+
     fn visible(&self, t: &Tab) -> bool {
-        !t.embedded && (!self.store.filtering() || self.store.matches(t))
+        !t.embedded && self.in_scope(t) && (!self.store.filtering() || self.store.matches(t))
     }
 
     fn rows(&self, tabs: &[&Tab], within: Option<&str>) -> Vec<AnyElement> {

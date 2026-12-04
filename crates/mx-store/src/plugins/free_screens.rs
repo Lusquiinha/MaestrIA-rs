@@ -178,7 +178,7 @@ impl Store {
         self.free_screen(id).is_some_and(|f| self.owner_active(&f.plugin))
     }
 
-    fn owner_active(&self, plugin: &str) -> bool {
+    pub(crate) fn owner_active(&self, plugin: &str) -> bool {
         self.plugin.registry.as_ref().is_none_or(|r| r.get(plugin).is_some_and(|p| p.active()))
     }
 

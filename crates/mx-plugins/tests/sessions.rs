@@ -186,7 +186,8 @@ fn the_capability_list_is_the_2_7_one_plus_picture_zoom_focus_zoom_pan_key_liste
         ]
     );
     assert!(mx_plugins::CAPABILITIES[..26].iter().all(|c| c.2));
-    assert!(mx_plugins::CAPABILITIES[26..].iter().all(|c| !c.2));
+    let landed: Vec<&str> = mx_plugins::CAPABILITIES[26..].iter().filter(|c| c.2).map(|c| c.0).collect();
+    assert_eq!(landed, ["strip"]);
 }
 
 #[tokio::test]

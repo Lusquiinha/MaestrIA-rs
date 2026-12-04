@@ -4,6 +4,7 @@ mod host;
 mod screen;
 mod session_api;
 mod sessions;
+mod strip;
 mod tools;
 mod views;
 
@@ -23,6 +24,7 @@ use tokio::sync::oneshot;
 
 pub use free_screens::ScreenInfo;
 pub use host::PluginHost;
+pub use strip::{StripBadge, StripItem};
 
 use crate::changes::Areas;
 use crate::msg::{StoreMsg, StoreSender};
@@ -73,6 +75,7 @@ pub struct PluginUi {
     pub(crate) next_reply: u64,
     pub(crate) screens: screen::Screens,
     pub(crate) extras: session_api::SessionExtras,
+    pub(crate) strip: Option<(String, Vec<StripItem>)>,
 }
 
 struct Listener(StoreSender);

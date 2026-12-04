@@ -268,6 +268,7 @@ impl Store {
         self.plugin.sidebars.remove(plugin);
         self.plugin.badges.remove(plugin);
         self.plugin.hide_windows.remove(plugin);
+        self.clear_strip(plugin);
         self.mark(Areas::PLUGINS);
     }
 

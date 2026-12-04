@@ -16,7 +16,7 @@ impl Ctx<'_> {
             return None;
         }
         let mx = self.mx;
-        let tabs = self.store.active_tray_tabs();
+        let tabs: Vec<_> = self.store.active_tray_tabs().into_iter().filter(|t| self.in_scope(t)).collect();
         let collapsed = prefs.active_tray_collapsed;
         let host = self.host.clone();
         let ruler = div()

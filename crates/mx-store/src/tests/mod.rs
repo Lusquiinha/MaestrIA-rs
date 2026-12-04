@@ -26,6 +26,8 @@ mod reorder;
 mod rested;
 mod search;
 mod stale_tabs;
+#[cfg(unix)]
+mod strip;
 mod session_api;
 mod suggestions;
 mod timing;
