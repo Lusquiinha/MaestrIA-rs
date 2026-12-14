@@ -24,6 +24,7 @@ mod replicate;
 mod plugin_tools;
 mod plugins;
 mod readers;
+mod remote_tabs;
 mod replace_pane;
 mod restored;
 mod reorder;

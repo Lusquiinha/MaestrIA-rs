@@ -35,7 +35,19 @@ impl RemotePanel {
         cx.notify();
     }
 
-    pub(super) fn open(&mut self, address: String, tab: String, window: &mut Window, cx: &mut Context<Self>) {
+    /// A session from the list opens in a pane of its own, with its live terminal.
+    pub(super) fn open(&mut self, address: String, tab: String, _window: &mut Window, cx: &mut Context<Self>) {
+        let remote = {
+            let r = self.remotes.read(cx);
+            let Some(h) = r.find(&address) else { return };
+            let title = h.sessions.iter().find(|s| s.id() == tab).map(super::Session::title).unwrap_or_else(|| "Claude".into());
+            mx_core::model::RemoteRef { address, tab, title, host: h.host.label() }
+        };
+        crate::app::ui::act(cx, |s| s.open_remote(remote));
+    }
+
+    /// Its conversation, in the sidebar, as before the terminal.
+    pub(super) fn open_chat(&mut self, address: String, tab: String, window: &mut Window, cx: &mut Context<Self>) {
         let remotes = self.remotes.clone();
         let chat = cx.new(|cx| RemoteChat::new(remotes, address, tab, true, window, cx));
         let sub = cx.subscribe_in(&chat, window, |this, chat, ev: &ChatEvent, _, cx| {

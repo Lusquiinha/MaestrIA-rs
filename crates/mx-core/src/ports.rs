@@ -106,6 +106,20 @@ pub struct TermText {
     pub cols: u16,
 }
 
+/// The visible screen with its colors, for a mirror elsewhere: each line in SGR
+/// escapes (it starts and ends plain), the cursor, and the modes a keyboard
+/// needs to encode keys for the program on it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TermScreen {
+    pub lines: Vec<String>,
+    pub cursor: (u16, u16),
+    pub cursor_visible: bool,
+    pub app_cursor: bool,
+    pub bracketed_paste: bool,
+    pub rows: u16,
+    pub cols: u16,
+}
+
 pub trait Term: TermInput + Send {
     fn start_shell(&mut self, cwd: &str);
     fn start_command(&mut self, command: &str, cwd: &str, display: Option<&str>);
@@ -128,6 +142,11 @@ pub trait Term: TermInput + Send {
     fn read_text(&self, _scrollback: usize) -> TermText {
         TermText::default()
     }
+    fn read_screen(&self) -> TermScreen {
+        TermScreen::default()
+    }
+    /// Bytes straight to the program, as if typed: no paste brackets, no Enter.
+    fn write_raw(&mut self, _bytes: &[u8]) {}
 }
 
 pub trait TermFactory: Send + Sync {

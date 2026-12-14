@@ -13,5 +13,6 @@ pub fn tab_glyph(mx: &Mx, kind: TabKind, status: ClaudeStatus, done: bool, aslee
         TabKind::Setup => slot.child(icon(Icon::Tune, 18., mx.fg_dim)).into_any_element(),
         TabKind::Plugin => slot.child(icon(Icon::Terminal, 18., mx.fg_dim)).into_any_element(),
         TabKind::Shell => slot.child(terminal_mark(22., mx.fg_dim)).into_any_element(),
+        TabKind::Remote => slot.child(crate::rfw_view::material("lan_outlined", 18., mx.fg_dim)).into_any_element(),
     }
 }

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use chrono::TimeDelta;
 use mx_core::model::{AgentInfo, ClaudeStatus, ContextUsage, Doc, DocSource, TabKind, Tint};
-use mx_core::ports::{TermKey, TermText};
+use mx_core::ports::{TermKey, TermScreen, TermText};
 use mx_plugins::{HostDispatcher, PluginInfo, PluginManifest, PluginState, RpcError};
 use serde_json::{Value, json};
 
@@ -513,6 +513,27 @@ async fn terminal_read_returns_the_screen_of_the_given_or_focused_tab() {
     let focused = rpc(&mut rig, &r, "terminal.read", json!({})).await.unwrap();
     assert_eq!(focused["text"], "oi");
     assert_eq!(rig.terms.log(&id).read_scrollbacks, [10_000, 0]);
+}
+
+#[tokio::test]
+async fn a_mirror_reads_the_colored_screen_and_types_even_on_the_trust_question() {
+    let mut rig = Rig::new();
+    rig.s1();
+    let id = claude(&mut rig, "c1");
+    let lines = vec!["\x1b[0;1mok\x1b[0m".to_owned()];
+    rig.terms.edit(&id, |l| {
+        l.styled = TermScreen { lines: lines.clone(), cursor: (0, 2), cursor_visible: true, rows: 1, cols: 80, ..Default::default() };
+        l.trust = true;
+    });
+    let p = with(&["terminal.read", "terminal.write"]);
+    let screen = rpc(&mut rig, &p, "terminal.screen", json!({"tabId": id})).await.unwrap();
+    assert_eq!(screen["lines"], json!(lines));
+    assert_eq!(screen["cursor"], json!({"row": 0, "col": 2, "visible": true}));
+    rpc(&mut rig, &p, "terminal.write", json!({"tabId": id, "data": "1\r"})).await.unwrap();
+    assert_eq!(rig.terms.log(&id).raw, ["1\r"]);
+    rig.tm(&id).exited = true;
+    let dead = rpc(&mut rig, &p, "terminal.write", json!({"tabId": id, "data": "x"})).await;
+    assert!(dead.is_err());
 }
 
 #[tokio::test]

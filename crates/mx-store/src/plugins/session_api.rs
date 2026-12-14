@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use mx_core::model::{ClaudeStatus, TabKind, Tint};
-use mx_core::ports::{BoxFuture, TermText};
+use mx_core::ports::{BoxFuture, TermScreen, TermText};
 use mx_core::text::clip_utf16;
 use mx_plugins::PluginInfo;
 use mx_plugins::rpc::keys::bad_keys;
@@ -87,6 +87,29 @@ impl Store {
             return Err(RpcError::invalid("a aba não é um terminal"));
         }
         Ok(self.terms.get(&id).map(|term| term.read_text(req.scrollback)).unwrap_or_default())
+    }
+
+    pub(crate) fn plugin_read_screen(&mut self, tab_id: Option<String>) -> Result<TermScreen, RpcError> {
+        let id = self.session_tab(tab_id)?;
+        let t = self.tab(&id).ok_or_else(|| RpcError::no_tab(&id))?;
+        if t.is_passive() {
+            return Err(RpcError::invalid("a aba não é um terminal"));
+        }
+        Ok(self.terms.get(&id).map(|term| term.read_screen()).unwrap_or_default())
+    }
+
+    /// Typing from a mirror of the terminal: unlike `sendText` it may answer the
+    /// folder-trust question, since whoever types sees it on the mirror.
+    pub(crate) fn plugin_write_terminal(&mut self, tab_id: Option<String>, data: &str) -> Result<(), RpcError> {
+        let id = self.session_tab(tab_id)?;
+        let t = self.tab(&id).ok_or_else(|| RpcError::no_tab(&id))?;
+        if t.is_passive() || t.exited || t.hibernated {
+            return Err(RpcError::invalid(format!("\"{}\" não tem processo pra receber o teclado", self.title(t))));
+        }
+        if let Some(term) = self.terms.get_mut(&id) {
+            term.write_raw(data.as_bytes());
+        }
+        Ok(())
     }
 
     pub(crate) fn plugin_send_keys(&mut self, req: SendKeys) -> Result<BoxFuture<'static, ()>, RpcError> {

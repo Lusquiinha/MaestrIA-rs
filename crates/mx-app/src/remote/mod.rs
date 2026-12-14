@@ -4,6 +4,7 @@ mod groups;
 mod model;
 mod panel;
 mod rows;
+mod term;
 mod tree;
 
 use std::collections::HashMap;
@@ -17,8 +18,9 @@ use crate::app::host::StoreHost;
 use crate::app::ui;
 use chat::RemoteChat;
 use conn::{Conn, Inbound, Reply};
-pub use model::{Host, Link, Session, Transcript};
+pub use model::{Host, Link, Screen, Session, Transcript};
 pub use panel::RemotePanel;
+pub use term::RemoteTerm;
 
 pub const PLUGIN_ID: &str = "maestria.remote";
 
@@ -39,6 +41,7 @@ pub struct Remote {
     pub workspaces: Vec<tree::Workspace>,
     asked: Vec<String>,
     pub transcripts: HashMap<String, Transcript>,
+    pub screens: HashMap<String, Screen>,
     conn: Conn,
     _pump: Task<()>,
 }
@@ -152,6 +155,7 @@ impl Remotes {
             workspaces: Vec::new(),
             asked: Vec::new(),
             transcripts: HashMap::new(),
+            screens: HashMap::new(),
             conn,
             _pump: pump,
         });
@@ -207,9 +211,13 @@ impl Remotes {
                 h.link = Link::Online;
                 h.error = None;
                 let open: Vec<String> = h.transcripts.keys().cloned().collect();
+                let screens: Vec<String> = h.screens.keys().cloned().collect();
                 self.refresh(address, cx);
                 for tab in open {
                     self.fetch_transcript(address, &tab, cx);
+                }
+                for tab in screens {
+                    self.fetch_screen(address, &tab, cx);
                 }
             }
             Inbound::Offline { why, unauthorized } => {
@@ -228,6 +236,12 @@ impl Remotes {
                     if !unknown.is_empty() {
                         h.asked.extend(unknown);
                         self.refresh(address, cx);
+                    }
+                }
+                "screen" => {
+                    let tab = data.get("tabId").and_then(Value::as_str).unwrap_or_default();
+                    if let Some(s) = h.screens.get_mut(tab) {
+                        s.apply(&data);
                     }
                 }
                 "transcript" => {
@@ -272,6 +286,51 @@ impl Remotes {
             h.transcripts.remove(tab);
             self.call(address, "transcript.close", json!({ "tabId": tab }), cx, |_, _, _| {});
         }
+    }
+
+    pub fn open_screen(&mut self, address: &str, tab: &str, cx: &mut Context<Self>) {
+        let Some(h) = self.find_mut(address) else { return };
+        let s = h.screens.entry(tab.to_owned()).or_default();
+        s.watchers += 1;
+        if s.watchers == 1 {
+            self.fetch_screen(address, tab, cx);
+        }
+    }
+
+    fn fetch_screen(&mut self, address: &str, tab: &str, cx: &mut Context<Self>) {
+        let rx = self.request(address, "screen.open", json!({ "tabId": tab }));
+        let (at, tab_id) = (address.to_owned(), tab.to_owned());
+        cx.spawn(async move |this, cx| {
+            let reply = rx.await.unwrap_or_else(|_| Err("a conexão caiu".into()));
+            this.update(cx, |r, cx| {
+                let Some(s) = r.find_mut(&at).and_then(|h| h.screens.get_mut(&tab_id)) else { return };
+                match reply {
+                    Ok(v) => s.apply(&v),
+                    Err(e) => {
+                        s.version += 1;
+                        s.error = Some(e);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub fn close_screen(&mut self, address: &str, tab: &str, cx: &mut Context<Self>) {
+        let Some(h) = self.find_mut(address) else { return };
+        let Some(s) = h.screens.get_mut(tab) else { return };
+        s.watchers = s.watchers.saturating_sub(1);
+        if s.watchers == 0 {
+            h.screens.remove(tab);
+            self.call(address, "screen.close", json!({ "tabId": tab }), cx, |_, _, _| {});
+        }
+    }
+
+    /// What was typed on the mirror of a terminal, to the session over there.
+    pub fn input(&self, address: &str, tab: &str, data: String, cx: &mut Context<Self>) {
+        self.call(address, "input", json!({ "tabId": tab, "data": data }), cx, |_, _, _| {});
     }
 
     fn window_closed(&mut self, address: &str, tab: &str) {

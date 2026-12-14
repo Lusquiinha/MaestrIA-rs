@@ -300,6 +300,7 @@ impl PaneArea {
                 }
             }
             TabKind::Setup => self.bodies.setup(id).unwrap_or_else(|| bodies::placeholder("Configuração do projeto", mx.fg_faint)),
+            TabKind::Remote => self.bodies.remote(id).unwrap_or_else(|| bodies::placeholder("Outro computador", mx.fg_faint)),
         };
         let ring = if show_focus && focused {
             mx.accent.opacity(0.65)

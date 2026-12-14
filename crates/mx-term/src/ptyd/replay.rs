@@ -260,6 +260,45 @@ pub(crate) fn replay<T>(term: &Term<T>) -> Vec<u8> {
     out.into_bytes()
 }
 
+/// The visible screen, line by line, for a mirror on another computer: what
+/// `terminal.screen` hands a plugin. Scrolling back on this side does not move it.
+pub(crate) fn screen<T>(term: &Term<T>) -> mx_core::ports::TermScreen {
+    let grid = term.grid();
+    let cols = grid.columns();
+    let rows = term.screen_lines();
+    let lines = (0..rows as i32)
+        .map(|line| {
+            let row = &grid[Line(line)];
+            let mut out = String::new();
+            let mut pen = Pen::new();
+            for col in 0..content_end(row, cols) {
+                let cell = &row[Column(col)];
+                if cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
+                    continue;
+                }
+                pen.take(cell, &mut out);
+                out.push(if cell.c == '\0' { ' ' } else { cell.c });
+                if let Some(extra) = cell.zerowidth() {
+                    out.extend(extra);
+                }
+            }
+            pen.reset(&mut out);
+            out
+        })
+        .collect();
+    let cursor = grid.cursor.point;
+    let mode = *term.mode();
+    mx_core::ports::TermScreen {
+        lines,
+        cursor: (cursor.line.0.max(0) as u16, cursor.column.0 as u16),
+        cursor_visible: mode.contains(TermMode::SHOW_CURSOR),
+        app_cursor: mode.contains(TermMode::APP_CURSOR),
+        bracketed_paste: mode.contains(TermMode::BRACKETED_PASTE),
+        rows: rows as u16,
+        cols: cols as u16,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use alacritty_terminal::event::VoidListener;
@@ -369,5 +408,26 @@ mod tests {
         let cell = &b.grid()[Line(0)][Column(1)];
         assert_eq!(cell.hyperlink().map(|h| h.uri().to_owned()).as_deref(), Some("https://x.dev"));
         assert!(b.grid()[Line(0)][Column(5)].hyperlink().is_none());
+    }
+
+    #[test]
+    fn the_screen_is_the_visible_lines_with_their_colors() {
+        let text: String = (0..8).map(|i| format!("l{i}\r\n")).collect();
+        let term = term_with(format!("{text}\x1b[31mred\x1b[0m ok\x1b[?1h\x1b[?25l").as_bytes());
+        let s = screen(&term);
+        assert_eq!((s.rows, s.cols), (5, 20));
+        assert_eq!(s.lines[0], "l4");
+        assert_eq!(s.lines[3], "l7");
+        assert_eq!(s.lines[4], "\x1b[0;31mred\x1b[0m ok");
+        assert_eq!(s.cursor, (4, 6));
+        assert!(s.app_cursor && !s.cursor_visible && !s.bracketed_paste);
+    }
+
+    #[test]
+    fn a_screen_line_drawn_on_a_blank_term_looks_the_same() {
+        let original = term_with("\x1b[1;44m日本\x1b[0m x \x1b[38;2;1;2;3mz".as_bytes());
+        let line = &screen(&original).lines[0];
+        let copy = term_with(line.as_bytes());
+        assert_eq!(dump(&original)[0], dump(&copy)[0]);
     }
 }

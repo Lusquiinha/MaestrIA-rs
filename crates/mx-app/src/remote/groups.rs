@@ -29,11 +29,17 @@ impl Ctx<'_> {
         let s = self.host.sessions.get(i)?;
         let subtitle = if loose { s.subtitle() } else { Some(s.snippet()).filter(|t| !t.is_empty()).unwrap_or_else(|| s.status_label()) };
         let (address, tab) = (self.host.host.address.clone(), s.id());
-        let panel = self.panel.clone();
-        Some(session_row(self.mx, self.host, s, subtitle, move |window, cx| {
+        let (panel, chat_panel) = (self.panel.clone(), self.panel.clone());
+        let (chat_address, chat_tab) = (address.clone(), tab.clone());
+        let open = move |window: &mut Window, cx: &mut App| {
             let (address, tab) = (address.clone(), tab.clone());
             panel.update(cx, |p, cx| p.open(address, tab, window, cx)).ok();
-        }))
+        };
+        let chat = move |window: &mut Window, cx: &mut App| {
+            let (address, tab) = (chat_address.clone(), chat_tab.clone());
+            chat_panel.update(cx, |p, cx| p.open_chat(address, tab, window, cx)).ok();
+        };
+        Some(session_row(self.mx, self.host, s, subtitle, open, chat))
     }
 
     fn rows(&self, ix: &[usize], loose: bool) -> Vec<AnyElement> {

@@ -21,6 +21,7 @@ mod plugins;
 mod ports;
 mod prefs;
 mod readers;
+mod remote_tabs;
 mod restore;
 mod save;
 mod search;

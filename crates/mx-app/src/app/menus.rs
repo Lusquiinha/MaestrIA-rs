@@ -115,6 +115,7 @@ fn panel_kind(t: &Tab) -> PanelKind {
         TabKind::Reader => PanelKind::Reader,
         TabKind::Setup => PanelKind::Setup,
         TabKind::Plugin => PanelKind::Plugin,
+        TabKind::Remote => PanelKind::Remote,
     }
 }
 

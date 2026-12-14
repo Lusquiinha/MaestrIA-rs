@@ -73,14 +73,38 @@ pub(super) fn host_row(mx: &Mx, h: &Remote) -> AnyElement {
         .into_any_element()
 }
 
-pub(super) fn session_row(mx: &Mx, h: &Remote, s: &Session, subtitle: String, on_open: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
+pub(super) fn session_row(
+    mx: &Mx,
+    h: &Remote,
+    s: &Session,
+    subtitle: String,
+    on_open: impl Fn(&mut Window, &mut App) + 'static,
+    on_chat: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
     let (address, tab) = (h.host.address.clone(), s.id());
     let status = s.status();
     let done = s.flag("done");
     let asleep = s.flag("hibernated");
     let dim = done || asleep || h.link != Link::Online;
+    let row = SharedString::from(format!("remote-tab:{address}:{tab}"));
+    let chat = div()
+        .id(SharedString::from(format!("remote-chat:{address}:{tab}")))
+        .ml(px(6.))
+        .p(px(3.))
+        .flex_none()
+        .rounded(px(6.))
+        .invisible()
+        .group_hover(row.clone(), |s| s.visible())
+        .hover(|s| s.bg(mx.bg))
+        .tooltip(tip("Ver como conversa"))
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            on_chat(window, cx);
+        })
+        .child(crate::rfw_view::material("chat_bubble_outline_rounded", 15., mx.fg_dim));
     div()
-        .id(SharedString::from(format!("remote-tab:{address}:{tab}")))
+        .id(row.clone())
+        .group(row)
         .mx(px(7.))
         .my(px(2.))
         .pl(px(11.))
@@ -111,6 +135,7 @@ pub(super) fn session_row(mx: &Mx, h: &Remote, s: &Session, subtitle: String, on
                 )
                 .child(div().text_size(px(12.)).text_color(mx.fg_muted).truncate().child(subtitle)),
         )
+        .child(chat)
         .when(s.needs_you(), |d| d.child(div().ml(px(8.)).child(badge(mx, 1, Some(mx.status(status))))))
         .into_any_element()
 }

@@ -300,12 +300,12 @@ Not a sandbox; gates what the host does on request.
 | permission | gates |
 |---|---|
 | `hooks` | receiving `event{type:"hook"}`; `chats.list`; `activity` field in session JSON |
-| `terminal.write` | `terminal.sendText` |
+| `terminal.write` | `terminal.sendText`, `terminal.write` |
 | `sessions.create` | `session.openClaude`, `session.openShell`, `session.rename`, `session.tint`, `session.wake`; `app.run` of an app action that opens a session (`claude`, `shell`, `task`, `shell-right`, `shell-below`) |
 | `sessions.close` | `session.close` on a Claude session the plugin did not open (a tab it opened with `owned` needs no permission); `session.hibernate`; `tab.close` (§2.4.2) of a Claude tab or of a terminal the plugin does not own |
 | `notifications` | `window.notify` |
 | `layout` | every method of §2.4.1; receiving `screen.changed`, `tab.screenChanged`, `tab.screensChanged`, `layout.changed`, `focus.changed` |
-| `terminal.read` | `terminal.read` |
+| `terminal.read` | `terminal.read`, `terminal.screen` |
 | `app.control` | every method of §2.4.2 |
 
 Missing → error `-32001` with message `o manifesto não declara a permissão "<id>"`, checked before the params. `session.close` of a Claude session without `sessions.close` → `-32001` `fechar uma sessão do claude pede a permissão "sessions.close"`.
@@ -367,7 +367,7 @@ Before `onCall` is wired: `a janela ainda não está pronta` (-32002).
   "sprites": 1, "zoom": 1, "textInput": 1, "openInBackground": 1, "markdown": 1, "pasteImage": 1, "keys": 1,
   "arrows": 1, "wake": 1, "hibernate": 1, "portrait": 1, "closeSessions": 1, "modalFrom": 1, "selectable": 1,
   "rename": 1, "picture": 1, "zoomFocus": 1, "zoomPan": 1, "keyListener": 1, "tint": 1,
-  "screens": 1, "layout": 1, "terminalRead": 1, "appControl": 1, "keybindings": 1, "strip": 2, "replicate": 1, "screenFolders": 2, "restoreCause": 1,
+  "screens": 1, "layout": 1, "terminalRead": 1, "appControl": 1, "keybindings": 1, "strip": 2, "replicate": 1, "screenFolders": 2, "restoreCause": 1, "terminalScreen": 1,
   "pluginId": "<id>", "pluginDir": "<dir>", "dataDir": "~/.maestria/plugin-data/<id> (absolute)",
   "permissions": ["hooks", ...], "settings": { ... resolved ... }
 }
@@ -378,7 +378,7 @@ Capability flags come from `CAPABILITIES` (`mx-plugins/src/registry/lifecycle.rs
 `zoomPan: 1` (Rust port only) means `maestria.ZoomView` accepts `panButtons` (§3.4 C.3).
 `keyListener: 1` (Rust port only) means the `maestria.KeyListener` widget (§3.4 C.3) is available.
 `tint: 1` (Rust port only) means `session.tint` exists and the session JSON carries `tint` (§2.5).
-`screens: 1` means `screen.*`, `tab.moveToScreen` and the `screen` field of the session JSON (§2.4.1, §2.5); `layout: 1` the `layout.*`/`pane.*`/`sidebar.show|toggle` methods and the layout events; `terminalRead: 1` means `terminal.read`; `appControl: 1` the `app.control` methods (§2.4.2); `keybindings: 1` means `contributes.keybindings`, `command.invoke.args` and the `super` modifier; `strip: 1` means `sidebar.strip.set|clear`, and `strip: 2` adds the `dim` field of a strip item; `replicate: 1` means a tab can be on several screens: `tab.addToScreen`, `tab.removeFromScreen`, the `screens` field of the session JSON and the `tab.screensChanged` event. `screenFolders: 1` means `screen.folders.set` and the `folders` field of `screen.list`, and `screenFolders: 2` adds the `all` field of a `folders` setting (§1.1 `contributes.settings[]`). `restoreCause: 1` means the `restored` field of the session JSON (§2.5) and a `session.wake` that also relaunches an exited Claude tab with a session id in place (`claude --resume <id>`, no prompt). A plugin should feature-detect on these flags: an older Maestria omits them.
+`screens: 1` means `screen.*`, `tab.moveToScreen` and the `screen` field of the session JSON (§2.4.1, §2.5); `layout: 1` the `layout.*`/`pane.*`/`sidebar.show|toggle` methods and the layout events; `terminalRead: 1` means `terminal.read`; `appControl: 1` the `app.control` methods (§2.4.2); `keybindings: 1` means `contributes.keybindings`, `command.invoke.args` and the `super` modifier; `strip: 1` means `sidebar.strip.set|clear`, and `strip: 2` adds the `dim` field of a strip item; `replicate: 1` means a tab can be on several screens: `tab.addToScreen`, `tab.removeFromScreen`, the `screens` field of the session JSON and the `tab.screensChanged` event. `screenFolders: 1` means `screen.folders.set` and the `folders` field of `screen.list`, and `screenFolders: 2` adds the `all` field of a `folders` setting (§1.1 `contributes.settings[]`). `restoreCause: 1` means the `restored` field of the session JSON (§2.5) and a `session.wake` that also relaunches an exited Claude tab with a session id in place (`claude --resume <id>`, no prompt). `terminalScreen: 1` means `terminal.screen` and `terminal.write`. A plugin should feature-detect on these flags: an older Maestria omits them.
 The result is ignored (any value). Errors → crash `o initialize falhou: <message>`.
 Timeout message: `"initialize" ficou sem resposta por 10s` (generic: `"<method>" ficou sem resposta por <n>s`, code -32002).
 
@@ -494,6 +494,8 @@ A click on a strip item reaches the owner as `view.action {viewId: "strip", acti
 | method | params | result | notes / errors |
 |---|---|---|---|
 | `terminal.read` | `tabId?`, `scrollback?` | `{text, cursor:{row, col}, rows, cols}` | perm `terminal.read`. No `tabId` = focused/target tab as `terminal.sendText`; passive tab → -32602 `a aba não é um terminal`. `scrollback` = extra lines above the screen, clamped to 0–10000 (default 0); trailing whitespace trimmed per line; alt-screen apps have no scrollback |
+| `terminal.screen` | `tabId?` | `{lines, cursor:{row, col, visible}, appCursor, bracketedPaste, rows, cols}` | perm `terminal.read`. Target as `terminal.read`. The visible screen for a mirror of the terminal elsewhere: `lines` has one string per row, the text in SGR escapes with its colors and attributes (each line starts and ends plain, trailing blanks dropped, wide chars once, OSC 8 links kept); scrolling back on this side does not move it. `appCursor`/`bracketedPaste` say how the keys and a paste should be encoded |
+| `terminal.write` | `data`*, `tabId?` | `null` | perm `terminal.write`. The bytes of `data` straight to the program, as typed: no paste brackets, no Enter (`""` does nothing). Unlike `terminal.sendText` it is not refused while a Claude session asks whether to trust the folder, since whoever types on a mirror sees that question. Passive/exited/hibernated target → -32602 `"<title>" não tem processo pra receber o teclado` |
 
 The methods below need `app.control` (checked before the params):
 

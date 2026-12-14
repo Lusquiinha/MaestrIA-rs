@@ -199,6 +199,7 @@ impl Header {
 
         let lead: AnyElement = match self.kind {
             TabKind::Claude => claude_avatar(mx, self.status, 22., self.done, self.hibernated).into_any_element(),
+            TabKind::Remote => crate::rfw_view::material("lan_outlined", 16., mx.fg_dim).into_any_element(),
             _ => dot(if self.running { mx.green } else { mx.fg_faint }, 8.).into_any_element(),
         };
         let mut chips: Vec<AnyElement> = Vec::new();

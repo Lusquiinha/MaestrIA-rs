@@ -7,7 +7,7 @@ use mx_plugins::rpc::{
 use mx_plugins::ui::dialogs::{FormAnswer, InputRequest, PickRequest};
 use mx_plugins::ui::form::PluginForm;
 use mx_core::model::Tint;
-use mx_core::ports::TermText;
+use mx_core::ports::{TermScreen, TermText};
 use mx_plugins::{Permission, PluginInfo};
 use serde_json::Value;
 use tokio::sync::oneshot;
@@ -138,6 +138,14 @@ impl PluginHostApi for PluginHost {
 
     fn read_terminal(&self, _: &PluginInfo, request: ReadTerminal) -> HostResult<'_, TermText> {
         self.run(move |s| s.plugin_read_terminal(request))
+    }
+
+    fn read_screen(&self, _: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, TermScreen> {
+        self.run(move |s| s.plugin_read_screen(tab_id))
+    }
+
+    fn write_terminal(&self, _: &PluginInfo, tab_id: Option<String>, data: String) -> HostResult<'_, ()> {
+        self.run(move |s| s.plugin_write_terminal(tab_id, &data))
     }
 
     fn open_claude(&self, _: &PluginInfo, request: OpenClaude) -> HostResult<'_, String> {
