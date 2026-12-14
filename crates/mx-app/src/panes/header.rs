@@ -12,7 +12,7 @@ use crate::app::drag::{DraggedTab, pane_grab};
 use crate::app::host::{StoreHost, update_store};
 use crate::app::icons::{Icon, icon};
 use crate::app::keys;
-use crate::app::theme::{Mx, RADIUS};
+use crate::app::theme::{Mx, RADIUS, blend};
 use crate::app::tooltip::tip;
 use crate::chrome::icon as chrome_icon;
 use crate::panes::PaneArea;
@@ -111,6 +111,11 @@ impl Header {
         self
     }
 
+    // On a tinted strip the faint grey sits at the tint's own lightness and vanishes; one step up reads.
+    fn faint(&self, mx: &Mx) -> Hsla {
+        if self.tint.is_some() { mx.fg_dim } else { mx.fg_faint }
+    }
+
     fn button(
         &self,
         mx: &Mx,
@@ -153,7 +158,7 @@ impl Header {
     fn agent_button(&self, mx: &Mx, host: &Entity<StoreHost>) -> AnyElement {
         let tooltip = agent_tooltip(self.name.as_deref(), self.session.as_deref());
         let (host, name, session, twins) = (host.clone(), self.name.clone(), self.session.clone(), self.twins);
-        self.button_with(mx, ("agent", Icon::Fingerprint, mx.fg_faint), tooltip, move |ev, _, cx| {
+        self.button_with(mx, ("agent", Icon::Fingerprint, self.faint(mx)), tooltip, move |ev, _, cx| {
             let Some((value, banner)) = agent_copy(name.as_deref(), session.as_deref(), twins, ev.modifiers()) else {
                 return;
             };
@@ -163,7 +168,7 @@ impl Header {
     }
 
     pub fn render(self, mx: &Mx, host: &Entity<StoreHost>, area: &WeakEntity<PaneArea>) -> impl IntoElement {
-        let faint = mx.fg_faint;
+        let faint = self.faint(mx);
         let mut buttons: Vec<AnyElement> = Vec::new();
         if let Some(cmd) = &self.relaunch {
             buttons.push(self.button(mx, ("relaunch", Icon::Replay, faint), format!("Rodar {cmd} de novo"), host, |s, id| s.relaunch(id)));
@@ -182,7 +187,7 @@ impl Header {
             buttons.push(self.button(mx, ("pin", glyph, color), if pinned { "Solto" } else { "Prender" }, host, |s, id| s.toggle_pin(id)));
         }
         buttons.push(self.button(mx, ("reveal", Icon::MyLocation, faint), "mostrar na lateral", host, |s, id| s.reveal_tab(id)));
-        buttons.push(more_button(mx, &self.id));
+        buttons.push(more_button(mx, &self.id, faint));
         if self.agent {
             let done = self.done;
             let (glyph, color, tooltip) = if done {
@@ -206,7 +211,7 @@ impl Header {
             chips.push(text_chip(mx.purple, Icon::TrackChanges, div().text_size(px(11.)).child(feature.clone())));
         }
         if let Some(branch) = &self.branch {
-            let muted = mx.fg_muted;
+            let muted = if self.tint.is_some() { mx.fg_dim } else { mx.fg_muted };
             chips.push(text_chip(muted, Icon::CallSplit, div().font_family("Hack").text_size(px(11.)).child(branch.clone())));
         }
         if let Some(usage) = &self.context {
@@ -236,7 +241,7 @@ impl Header {
             .flex()
             .items_center()
             .rounded_t(px(RADIUS))
-            .bg(mx.bg_sidebar)
+            .bg(header_bg(mx, self.tint))
             .border_b(px(if self.tint.is_some() { 3. } else { 1. }))
             .border_color(self.tint.unwrap_or(mx.border));
         let el = if self.grab { pane_grab(el, drag, self.tint, host.clone(), self.lifted) } else { el };
@@ -257,6 +262,12 @@ impl Header {
             .child(div().ml(px(10.)).flex_1().min_w_0().flex().opacity(fade).child(chips))
             .child(div().flex_none().flex().items_center().gap(px(2.)).opacity(fade).children(buttons))
     }
+}
+
+/// The tint washes over the strip instead of replacing it, as in the sidebar row:
+/// the title keeps its contrast, and the full colour goes to the 3px rule below.
+pub fn header_bg(mx: &Mx, tint: Option<Hsla>) -> Hsla {
+    tint.map_or(mx.bg_sidebar, |t| blend(t, 0.34, mx.bg_sidebar))
 }
 
 pub const RESTORE_TIP: &str = "Voltar à divisão · Shift+Esc";
@@ -418,7 +429,7 @@ pub fn agent_copy(name: Option<&str>, session: Option<&str>, twins: usize, m: Mo
     Some((name.to_owned(), banner))
 }
 
-fn more_button(mx: &Mx, tab: &str) -> AnyElement {
+fn more_button(mx: &Mx, tab: &str, color: Hsla) -> AnyElement {
     let tab = tab.to_owned();
     div()
         .id(SharedString::from(format!("pane-more:{tab}")))
@@ -435,7 +446,7 @@ fn more_button(mx: &Mx, tab: &str) -> AnyElement {
             cx.stop_propagation();
             crate::app::panel_actions::open_pane_menu(&tab, ev.position(), cx);
         })
-        .child(icon(Icon::MoreHoriz, 16., mx.fg_faint))
+        .child(icon(Icon::MoreHoriz, 16., color))
         .into_any_element()
 }
 

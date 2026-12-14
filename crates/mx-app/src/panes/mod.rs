@@ -301,10 +301,11 @@ impl PaneArea {
             }
             TabKind::Setup => self.bodies.setup(id).unwrap_or_else(|| bodies::placeholder("Configuração do projeto", mx.fg_faint)),
         };
+        let tint = store.tint_of(id).map(|t| mx.tab_tint(t));
         let ring = if show_focus && focused {
             mx.accent.opacity(0.65)
         } else {
-            rest_border(&mx.theme)
+            tint.unwrap_or_else(|| rest_border(&mx.theme))
         };
         let side = self.changes.get(id).map(|view| {
             div()
@@ -315,7 +316,7 @@ impl PaneArea {
                 .max_w(px(changes::MAX_WIDTH))
                 .child(AnyView::from(view.clone()).cached(StyleRefinement::default().size_full()))
         });
-        let width = if show_focus && focused { 2. } else { 1. };
+        let width = if (show_focus && focused) || tint.is_some() { 2. } else { 1. };
         let hint = self
             .pane_drop()
             .filter(|(h, _, d)| *h == id && !matches!(d, PaneDrop::Edge(_)) && cx.has_active_drag())
