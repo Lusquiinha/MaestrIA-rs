@@ -4,6 +4,7 @@ mod server;
 mod wire;
 
 pub use client::Ptyd;
+pub(crate) use replay::screen;
 pub(crate) use client::{input_frame, resize_frame, spawn_request, start};
 pub use server::{run, serve, socket_in};
 pub(crate) use wire::{Finished, Ready};

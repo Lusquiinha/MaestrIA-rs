@@ -33,6 +33,8 @@ pub(super) async fn dispatch_sessions(
     Some(match method {
         "terminal.sendText" => send_text(api, p, params).await,
         "terminal.read" => read(api, p, params).await,
+        "terminal.screen" => screen(api, p, params).await,
+        "terminal.write" => write(api, p, params).await,
         "terminal.sendKeys" => send_keys(api, p, params).await,
         "terminal.pasteClipboard" => paste_clipboard(api, p, params).await,
         "session.openClaude" => open_claude(api, p, params).await,
@@ -65,6 +67,28 @@ async fn read(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<V
         "rows": screen.rows,
         "cols": screen.cols,
     }))
+}
+
+async fn screen(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {
+    need(p, Permission::TerminalRead)?;
+    let s = api.read_screen(p, opt_text(params, "tabId")).await?;
+    Ok(serde_json::json!({
+        "lines": s.lines,
+        "cursor": {"row": s.cursor.0, "col": s.cursor.1, "visible": s.cursor_visible},
+        "appCursor": s.app_cursor,
+        "bracketedPaste": s.bracketed_paste,
+        "rows": s.rows,
+        "cols": s.cols,
+    }))
+}
+
+async fn write(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {
+    need(p, Permission::TerminalWrite)?;
+    let data = text(params, "data")?;
+    if !data.is_empty() {
+        api.write_terminal(p, opt_text(params, "tabId"), data).await?;
+    }
+    Ok(Value::Null)
 }
 
 async fn send_keys(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {

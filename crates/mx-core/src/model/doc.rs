@@ -154,6 +154,16 @@ impl Setup {
     }
 }
 
+/// A session on another computer, shown in a pane as its live terminal: the
+/// address of that Maestria and the id of the tab over there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteRef {
+    pub address: String,
+    pub tab: String,
+    pub title: String,
+    pub host: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginViewRef {
     pub title: String,

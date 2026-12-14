@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 
 use mx_core::persist::CursorShape;
-use mx_core::ports::{BoxFuture, Term, TermFactory, TermText};
+use mx_core::ports::{BoxFuture, Term, TermFactory, TermScreen, TermText};
 use mx_theme::TerminalPalette;
 
 use crate::ptyd::Ptyd;
@@ -70,6 +70,14 @@ impl Term for TerminalSession {
 
     fn read_text(&self, scrollback: usize) -> TermText {
         TerminalSession::read_text(self, scrollback)
+    }
+
+    fn read_screen(&self) -> TermScreen {
+        TerminalSession::read_screen(self)
+    }
+
+    fn write_raw(&mut self, bytes: &[u8]) {
+        self.write(bytes);
     }
 }
 

@@ -318,6 +318,26 @@ async fn markdown_and_editor_and_send_text_pass_their_params() {
 }
 
 #[tokio::test]
+async fn terminal_screen_and_write_need_their_permissions() {
+    let reader = info(json!({"id": "p", "version": "1", "permissions": ["terminal.read", "terminal.write"]}));
+    let (out, h) = call(FakeHost::default(), &reader, "terminal.screen", json!({"tabId": "t"})).await;
+    assert_eq!(
+        out.unwrap(),
+        json!({"lines": ["\u{1b}[0;31moi\u{1b}[0m", ""], "cursor": {"row": 1, "col": 0, "visible": true},
+               "appCursor": true, "bracketedPaste": false, "rows": 2, "cols": 80})
+    );
+    assert_eq!(h.calls(), [r#"screen Some("t")"#]);
+    let (_, h) = call(FakeHost::default(), &reader, "terminal.write", json!({"tabId": "t", "data": "\u{1b}[A"})).await;
+    assert_eq!(h.calls(), [r#"write Some("t") "\u{1b}[A""#]);
+    let (_, h) = call(FakeHost::default(), &reader, "terminal.write", json!({"data": ""})).await;
+    assert!(h.calls().is_empty());
+    let blind = info(json!({"id": "p", "version": "1", "permissions": ["terminal.write"]}));
+    assert!(call(FakeHost::default(), &blind, "terminal.screen", json!({})).await.0.is_err());
+    let mute = info(json!({"id": "p", "version": "1", "permissions": ["terminal.read"]}));
+    assert!(call(FakeHost::default(), &mute, "terminal.write", json!({"data": "x"})).await.0.is_err());
+}
+
+#[tokio::test]
 async fn terminal_read_clamps_scrollback_and_shapes_the_answer() {
     let p = info(json!({"id": "p", "version": "1", "permissions": ["terminal.read"]}));
     let (out, h) = call(FakeHost::default(), &p, "terminal.read", json!({"tabId": "t", "scrollback": 99999})).await;

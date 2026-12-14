@@ -16,6 +16,7 @@ pub enum PanelKind {
     Reader,
     Setup,
     Plugin,
+    Remote,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -126,6 +127,7 @@ pub fn panel_menu(m: &PanelMenu) -> Entries {
         PanelKind::Reader => "Fechar o leitor",
         PanelKind::Setup => "Fechar a configuração",
         PanelKind::Plugin => "Fechar a janela do plugin",
+        PanelKind::Remote => "Fechar o terminal do outro computador",
         _ => "Fechar painel",
     };
     out.push(item(close, A::Close, icon::CLOSE, Tone::Red).danger().chord(m.close_chord.clone()).into());

@@ -110,6 +110,7 @@ pub fn state(t: &Tab) -> (&'static str, StateTone) {
         TabKind::Reader => ("Documento", StateTone::Faint),
         TabKind::Setup => ("Configuração", StateTone::Faint),
         TabKind::Plugin => ("Plugin", StateTone::Faint),
+        TabKind::Remote => ("Outro computador", StateTone::Faint),
     }
 }
 

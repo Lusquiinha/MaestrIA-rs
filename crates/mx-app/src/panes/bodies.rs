@@ -10,6 +10,7 @@ use crate::app::host::{StoreHost, update_store};
 use crate::panes::PaneArea;
 use crate::plugin_ui::surface::{Surface, SurfaceEnv};
 use crate::reader::{ReaderActions, ReaderView};
+use crate::remote::RemoteTerm;
 use crate::rfw_view::BlocksMode;
 use crate::setup::{SetupActions, SetupView};
 
@@ -58,6 +59,7 @@ pub struct Bodies {
     readers: HashMap<String, Reading>,
     surfaces: HashMap<String, Surface>,
     setups: HashMap<String, Entity<SetupView>>,
+    remotes: HashMap<String, Entity<RemoteTerm>>,
 }
 
 impl Bodies {
@@ -89,6 +91,22 @@ impl Bodies {
         }
         self.surfaces.retain(|id, _| views.iter().any(|(v, _)| v == id));
         self.sync_setups(env, &open, &pins, &alive, window, cx);
+        self.sync_remotes(&open, window, cx);
+    }
+
+    /// The live terminal of each open pane of a session on another computer;
+    /// closing the pane stops watching that terminal.
+    fn sync_remotes(&mut self, open: &[Tab], window: &mut Window, cx: &mut Context<PaneArea>) {
+        let Some(remotes) = crate::remote::get(cx) else { return };
+        for t in open {
+            let Some(r) = t.remote.as_ref().filter(|_| t.is_remote()) else { continue };
+            if !self.remotes.contains_key(&t.id) {
+                let (pane, address, tab) = (t.id.clone(), r.address.clone(), r.tab.clone());
+                let view = cx.new(|cx| RemoteTerm::new(remotes.clone(), pane, address, tab, window, cx));
+                self.remotes.insert(t.id.clone(), view);
+            }
+        }
+        self.remotes.retain(|id, _| open.iter().any(|t| t.is_remote() && &t.id == id));
     }
 
     fn sync_reader(
@@ -183,7 +201,14 @@ impl Bodies {
         if let Some(r) = self.readers.get(id) {
             return Some(r.view.focus_handle(cx));
         }
+        if let Some(r) = self.remotes.get(id) {
+            return Some(r.read(cx).focus_handle(cx));
+        }
         self.setups.get(id).map(|v| v.read(cx).focus_target(cx))
+    }
+
+    pub fn remote(&self, id: &str) -> Option<AnyElement> {
+        self.remotes.get(id).map(|v| v.clone().into_any_element())
     }
 
     pub fn reader(&self, id: &str) -> Option<AnyElement> {

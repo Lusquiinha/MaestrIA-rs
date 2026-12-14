@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use chrono::TimeDelta;
-use mx_core::ports::{BoxFuture, Clock, HookServer, Notifier, PluginBus, Term, TermFactory, TermInput, TermKey, TermText};
+use mx_core::ports::{BoxFuture, Clock, HookServer, Notifier, PluginBus, Term, TermFactory, TermInput, TermKey, TermScreen, TermText};
 use mx_core::text::Time;
 use serde_json::Value;
 
@@ -49,6 +49,8 @@ pub struct TermLog {
     pub slept: bool,
     pub bash_tool: bool,
     pub screen: TermText,
+    pub styled: TermScreen,
+    pub raw: Vec<String>,
     pub read_scrollbacks: Vec<usize>,
 }
 
@@ -154,6 +156,14 @@ impl Term for FakeTerm {
 
     fn exit_code(&self) -> Option<i32> {
         self.log().code
+    }
+
+    fn read_screen(&self) -> TermScreen {
+        self.log().styled.clone()
+    }
+
+    fn write_raw(&mut self, bytes: &[u8]) {
+        self.log().raw.push(String::from_utf8_lossy(bytes).into_owned());
     }
 
     fn read_text(&self, scrollback: usize) -> TermText {

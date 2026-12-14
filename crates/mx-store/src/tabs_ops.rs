@@ -381,6 +381,7 @@ impl Store {
             .filter(|t| {
                 t.folder_root == root
                     && !t.is_plugin_view()
+                    && !t.is_remote()
                     && t.owner.as_ref().is_none_or(|o| !self.installed_plugins.contains(o))
             })
             .collect()

@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use chrono::NaiveDate;
 use mx_plugins::host_json::{AppActionJson, ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
 use mx_core::model::{TabKind, Tint};
-use mx_core::ports::TermText;
+use mx_core::ports::{TermScreen, TermText};
 use mx_plugins::rpc::{
     CreatedSession, Dir, Edge, FloatContent, HostResult, PanePlace, ScreenCreate, StripEntry, OpenClaude, OpenShell, ReadTerminal, SendKeys, SendText, SidebarUpdate,
     SuggestionCreated, TabOwner, ViewOpen, ViewUpdate,
@@ -112,6 +112,15 @@ impl PluginHostApi for FakeHost {
     fn read_terminal(&self, _: &PluginInfo, r: ReadTerminal) -> HostResult<'_, TermText> {
         self.rec(format!("read {:?}", r));
         done(Ok(TermText { text: "oi".into(), cursor: (1, 2), rows: 24, cols: 80 }))
+    }
+    fn read_screen(&self, _: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, TermScreen> {
+        self.rec(format!("screen {tab_id:?}"));
+        let lines = vec!["\x1b[0;31moi\x1b[0m".into(), String::new()];
+        done(Ok(TermScreen { lines, cursor: (1, 0), cursor_visible: true, app_cursor: true, bracketed_paste: false, rows: 2, cols: 80 }))
+    }
+    fn write_terminal(&self, _: &PluginInfo, tab_id: Option<String>, data: String) -> HostResult<'_, ()> {
+        self.rec(format!("write {tab_id:?} {data:?}"));
+        done(Ok(()))
     }
     fn open_claude(&self, _: &PluginInfo, r: OpenClaude) -> HostResult<'_, String> {
         self.rec(format!("claude {:?}", r));

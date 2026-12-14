@@ -185,6 +185,14 @@ impl TerminalSession {
         Self { shared }
     }
 
+    /// A terminal with no process of its own, mirroring one on another
+    /// computer: `feed` draws its screen and what is typed goes to `input`.
+    pub fn mirror(size: GridSize, palette: TerminalPalette, input: impl Fn(&[u8]) + Send + 'static) -> Self {
+        let session = Self::new(size, palette, 0);
+        *lock(&session.shared.port.writer) = Some(io::Writer { generation: 0, sink: io::Sink::Mirror(Box::new(input)) });
+        session
+    }
+
     pub fn with_palette(palette: TerminalPalette) -> Self {
         Self::new(GridSize::DEFAULT, palette, SCROLLBACK)
     }
@@ -615,6 +623,10 @@ impl TerminalSession {
 
     pub fn read_text(&self, scrollback: usize) -> mx_core::ports::TermText {
         text::read_text(&self.shared.term.lock(), scrollback)
+    }
+
+    pub fn read_screen(&self) -> mx_core::ports::TermScreen {
+        ptyd::screen(&self.shared.term.lock())
     }
 
     pub fn row_text(&self, row: usize) -> String {

@@ -18,7 +18,7 @@ pub mod workspace;
 pub mod worktree;
 
 pub use agent::{AgentInfo, ContextUsage};
-pub use doc::{Doc, DocSource, PluginViewRef, Setup, is_markdown_path};
+pub use doc::{Doc, DocSource, PluginViewRef, RemoteRef, Setup, is_markdown_path};
 pub use feature::{FeatureOrHotfix, FeatureOrHotfixKind};
 pub use filter::{Filter, FilterGroup};
 pub use folder::Folder;

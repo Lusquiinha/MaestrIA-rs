@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::json::{Obj, get_str, is_true};
 use crate::model::{
-    ClaudeStatus, ContextUsage, Doc, Folder, FollowUp, HookState, Launcher, PluginViewRef, Restored, Setup,
+    ClaudeStatus, ContextUsage, Doc, Folder, FollowUp, HookState, Launcher, PluginViewRef, RemoteRef, Restored, Setup,
     Tint, worktree::DETACHED,
 };
 use crate::text::{Time, last_segment, short_ago};
@@ -21,15 +21,17 @@ pub enum TabKind {
     Reader,
     Setup,
     Plugin,
+    Remote,
 }
 
 impl TabKind {
-    pub const ALL: [TabKind; 5] = [
+    pub const ALL: [TabKind; 6] = [
         Self::Shell,
         Self::Claude,
         Self::Reader,
         Self::Setup,
         Self::Plugin,
+        Self::Remote,
     ];
 
     pub fn name(self) -> &'static str {
@@ -39,6 +41,7 @@ impl TabKind {
             Self::Reader => "reader",
             Self::Setup => "setup",
             Self::Plugin => "plugin",
+            Self::Remote => "remote",
         }
     }
 
@@ -112,6 +115,7 @@ pub struct Tab {
     pub doc: Option<Doc>,
     pub setup: Option<Setup>,
     pub view: Option<PluginViewRef>,
+    pub remote: Option<RemoteRef>,
     pub owner: Option<String>,
     pub owner_tag: Option<String>,
     pub embedded: bool,
@@ -159,6 +163,7 @@ impl Tab {
             doc: None,
             setup: None,
             view: None,
+            remote: None,
             owner: None,
             owner_tag: None,
             embedded: false,
@@ -201,8 +206,12 @@ impl Tab {
         self.kind == TabKind::Plugin && self.view.is_some()
     }
 
+    pub fn is_remote(&self) -> bool {
+        self.kind == TabKind::Remote && self.remote.is_some()
+    }
+
     pub fn is_passive(&self) -> bool {
-        self.is_reader() || self.is_setup() || self.is_plugin_view()
+        self.is_reader() || self.is_setup() || self.is_plugin_view() || self.is_remote()
     }
 
     pub fn resume_id(&self) -> Option<&str> {
@@ -224,7 +233,7 @@ impl Tab {
 
     pub fn status(&self) -> ClaudeStatus {
         match self.kind {
-            TabKind::Reader | TabKind::Setup | TabKind::Plugin => ClaudeStatus::Unknown,
+            TabKind::Reader | TabKind::Setup | TabKind::Plugin | TabKind::Remote => ClaudeStatus::Unknown,
             TabKind::Shell if self.exited => ClaudeStatus::Ended,
             TabKind::Shell => ClaudeStatus::Unknown,
             TabKind::Claude => self.hooks.status,
@@ -254,6 +263,9 @@ impl Tab {
         }
         if let Some(view) = &self.view {
             return view.title.clone();
+        }
+        if let Some(r) = &self.remote {
+            return r.title.clone();
         }
         if let Some(l) = ctx.launcher {
             return l.name.clone();
@@ -300,6 +312,9 @@ impl Tab {
         }
         if let Some(view) = &self.view {
             return format!("Plugin · {}", view.plugin_name);
+        }
+        if let Some(r) = &self.remote {
+            return format!("{} · outro computador", r.host);
         }
         if self.hibernated {
             if let Some(r) = &self.restored {

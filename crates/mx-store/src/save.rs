@@ -35,7 +35,7 @@ impl Store {
     pub(crate) fn saved_tabs(&self) -> Vec<&Tab> {
         self.tabs
             .iter()
-            .filter(|t| !t.is_plugin_view() && t.owner.is_none() && (!t.exited || t.resumable()))
+            .filter(|t| !t.is_plugin_view() && !t.is_remote() && t.owner.is_none() && (!t.exited || t.resumable()))
             .collect()
     }
 

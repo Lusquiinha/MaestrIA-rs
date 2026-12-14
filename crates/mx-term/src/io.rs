@@ -39,12 +39,16 @@ const CHILD_CHECK: Duration = Duration::from_millis(500);
 #[cfg(unix)]
 const HUP_RECHECK: Duration = Duration::from_millis(10);
 
+pub(crate) type MirrorInput = Box<dyn Fn(&[u8]) + Send>;
+
 pub(crate) enum Sink {
     #[cfg(unix)]
     Pty { file: File, pending: Vec<u8>, waker: UnixStream },
     #[cfg(windows)]
     Conpty(crate::conpty::Handle),
     Remote(std::sync::mpsc::Sender<Vec<u8>>),
+    /// A mirror of a terminal on another computer: what is typed goes there.
+    Mirror(MirrorInput),
 }
 
 pub(crate) struct Writer {
@@ -71,6 +75,7 @@ impl Writer {
             Sink::Remote(frames) => {
                 let _ = frames.send(crate::ptyd::input_frame(bytes));
             }
+            Sink::Mirror(send) => send(bytes),
         }
     }
 
@@ -151,6 +156,7 @@ impl Port {
                 Sink::Remote(frames) => {
                     let _ = frames.send(crate::ptyd::resize_frame(size));
                 }
+                Sink::Mirror(_) => {}
             }
         }
     }

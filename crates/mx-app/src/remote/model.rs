@@ -166,6 +166,108 @@ impl Transcript {
     }
 }
 
+/// The live terminal of a session on the other computer, as `screen.open` and
+/// the `screen` events draw it: one line per row, in SGR escapes.
+#[derive(Clone, Debug, Default)]
+pub struct Screen {
+    pub lines: Vec<String>,
+    pub rows: usize,
+    pub cols: usize,
+    pub cursor: (usize, usize),
+    pub cursor_visible: bool,
+    pub app_cursor: bool,
+    pub bracketed_paste: bool,
+    pub ready: bool,
+    pub error: Option<String>,
+    pub version: u64,
+    pub watchers: usize,
+}
+
+fn num(v: &Value, key: &str) -> usize {
+    v.get(key).and_then(Value::as_u64).unwrap_or(0) as usize
+}
+
+impl Screen {
+    pub fn apply(&mut self, data: &Value) {
+        self.version += 1;
+        if data.get("gone").and_then(Value::as_bool).unwrap_or(false) {
+            let why = str_of(data, "error");
+            self.error = Some(if why.is_empty() { "a sessão fechou".into() } else { why });
+            return;
+        }
+        let texts = |v: &Value| v.as_array().map(|a| a.iter().map(|l| l.as_str().unwrap_or_default().to_owned()).collect::<Vec<_>>());
+        if let Some(lines) = data.get("lines").and_then(texts) {
+            self.lines = lines;
+        } else if let Some(patch) = data.get("patch").and_then(Value::as_array) {
+            for pair in patch {
+                let at = pair.get(0).and_then(Value::as_u64).map(|i| i as usize);
+                let line = pair.get(1).and_then(Value::as_str);
+                if let (Some(at), Some(line)) = (at, line)
+                    && let Some(slot) = self.lines.get_mut(at)
+                {
+                    *slot = line.to_owned();
+                }
+            }
+        }
+        self.rows = num(data, "rows");
+        self.cols = num(data, "cols");
+        self.lines.resize(self.rows, String::new());
+        let cursor = data.get("cursor").unwrap_or(&Value::Null);
+        self.cursor = (num(cursor, "row"), num(cursor, "col"));
+        self.cursor_visible = cursor.get("visible").and_then(Value::as_bool).unwrap_or(true);
+        self.app_cursor = data.get("appCursor").and_then(Value::as_bool).unwrap_or(false);
+        self.bracketed_paste = data.get("bracketedPaste").and_then(Value::as_bool).unwrap_or(false);
+        self.ready = true;
+        self.error = None;
+    }
+
+    /// What brings a mirror of `rows` rows from `before` (what it shows now) to
+    /// this screen, and what it shows after. Only the lines that changed are
+    /// rewritten; the whole screen when the mirror or the layout changed. A
+    /// shorter mirror shows the last lines, where the prompt of the Claude Code
+    /// is; a taller one has blank rows below, as a terminal has. Wrapping is
+    /// off, so a wider line is cut, not folded.
+    pub fn frame(&self, rows: usize, before: Option<&Drawn>) -> (Vec<u8>, Drawn) {
+        use std::fmt::Write as _;
+        let rows = rows.max(1);
+        let skip = self.lines.len().saturating_sub(rows);
+        let lines: Vec<String> = self.lines[skip..].to_vec();
+        let now = Drawn { rows, skip, lines };
+        let mut out = String::new();
+        match before.filter(|b| (b.rows, b.skip) == (rows, skip) && b.lines.len() == now.lines.len()) {
+            Some(b) => {
+                for (i, (line, old)) in now.lines.iter().zip(&b.lines).enumerate() {
+                    if line != old {
+                        let _ = write!(out, "\x1b[{};1H\x1b[0m\x1b[2K{line}", i + 1);
+                    }
+                }
+            }
+            None => {
+                out.push_str("\x1b[0m\x1b[?7l\x1b[H\x1b[2J");
+                for (i, line) in now.lines.iter().enumerate() {
+                    let _ = write!(out, "\x1b[{};1H{line}", i + 1);
+                }
+            }
+        }
+        let (row, col) = self.cursor;
+        let shown = self.cursor_visible && row >= skip;
+        let _ = write!(out, "\x1b[0m\x1b[{};{}H", row.saturating_sub(skip) + 1, col + 1);
+        let mode = |on: bool, code: u16| format!("\x1b[?{code}{}", if on { 'h' } else { 'l' });
+        out.push_str(&mode(self.app_cursor, 1));
+        out.push_str(&mode(self.bracketed_paste, 2004));
+        out.push_str(&mode(shown, 25));
+        (out.into_bytes(), now)
+    }
+}
+
+/// What a mirror shows: the lines of the screen it drew and where they sit.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Drawn {
+    rows: usize,
+    skip: usize,
+    lines: Vec<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,5 +299,63 @@ mod tests {
         assert_eq!(t.items.len(), 2);
         t.apply(&json!({ "reset": true, "items": [{ "id": 3 }] }));
         assert_eq!(t.items, vec![json!({ "id": 3 })]);
+    }
+
+    fn screen_of(v: Value) -> Screen {
+        let mut s = Screen::default();
+        s.apply(&v);
+        s
+    }
+
+    #[test]
+    fn a_patch_changes_only_its_lines_and_a_new_size_takes_the_whole_screen() {
+        let mut s = screen_of(json!({ "rows": 3, "cols": 80, "lines": ["a", "b", "c"], "cursor": { "row": 2, "col": 1 } }));
+        s.apply(&json!({ "rows": 3, "cols": 80, "patch": [[1, "B"], [9, "fora"]], "cursor": { "row": 1, "col": 0, "visible": false } }));
+        assert_eq!(s.lines, ["a", "B", "c"]);
+        assert_eq!((s.cursor, s.cursor_visible), ((1, 0), false));
+        s.apply(&json!({ "rows": 2, "cols": 40, "lines": ["x"] }));
+        assert_eq!(s.lines, ["x", ""]);
+        assert_eq!(s.version, 3);
+    }
+
+    #[test]
+    fn a_closed_session_keeps_the_last_screen_with_the_reason() {
+        let mut s = screen_of(json!({ "rows": 1, "cols": 10, "lines": ["oi"] }));
+        s.apply(&json!({ "gone": true, "error": "essa sessão não está mais aberta" }));
+        assert_eq!(s.lines, ["oi"]);
+        assert_eq!(s.error.as_deref(), Some("essa sessão não está mais aberta"));
+    }
+
+    fn text(frame: (Vec<u8>, Drawn)) -> (String, Drawn) {
+        (String::from_utf8(frame.0).unwrap(), frame.1)
+    }
+
+    #[test]
+    fn a_short_mirror_shows_the_bottom_rows_with_the_cursor_moved_up() {
+        let s = screen_of(json!({ "rows": 4, "cols": 10, "lines": ["1", "2", "3", "4"], "cursor": { "row": 3, "col": 2 }, "appCursor": true }));
+        let (frame, _) = text(s.frame(2, None));
+        assert_eq!(frame, "\x1b[0m\x1b[?7l\x1b[H\x1b[2J\x1b[1;1H3\x1b[2;1H4\x1b[0m\x1b[2;3H\x1b[?1h\x1b[?2004l\x1b[?25h");
+        let (hidden, _) = text(screen_of(json!({ "rows": 4, "cols": 10, "lines": [], "cursor": { "row": 0, "col": 0 } })).frame(2, None));
+        assert!(hidden.ends_with("\x1b[?25l"));
+    }
+
+    #[test]
+    fn a_tall_mirror_has_blank_rows_below() {
+        let s = screen_of(json!({ "rows": 2, "cols": 10, "lines": ["a", "> b"], "cursor": { "row": 1, "col": 3 } }));
+        let (frame, _) = text(s.frame(5, None));
+        assert!(frame.contains("\x1b[1;1Ha\x1b[2;1H> b"));
+        assert!(frame.contains("\x1b[2;4H"));
+    }
+
+    #[test]
+    fn only_the_lines_that_changed_are_rewritten() {
+        let mut s = screen_of(json!({ "rows": 3, "cols": 10, "lines": ["a", "b", "c"] }));
+        let (_, drawn) = text(s.frame(3, None));
+        s.apply(&json!({ "rows": 3, "cols": 10, "patch": [[1, "B"]] }));
+        let (frame, drawn) = text(s.frame(3, Some(&drawn)));
+        assert!(frame.starts_with("\x1b[2;1H\x1b[0m\x1b[2KB\x1b[0m\x1b[1;1H"));
+        assert!(!frame.contains("\x1b[2J"));
+        let (taller, _) = text(s.frame(4, Some(&drawn)));
+        assert!(taller.contains("\x1b[2J"));
     }
 }
