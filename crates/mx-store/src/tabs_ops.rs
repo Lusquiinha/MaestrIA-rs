@@ -69,6 +69,9 @@ impl Store {
             });
         }
         let tab = self.tabs.remove(at);
+        if self.peek.as_deref() == Some(id) {
+            self.peek = None;
+        }
         self.drop_everywhere(id);
         self.closing_view(id);
         self.timers.cancel(&TimerKey::Settle(id.to_owned()));

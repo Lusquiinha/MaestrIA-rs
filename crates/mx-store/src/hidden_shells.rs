@@ -56,7 +56,7 @@ impl Store {
     }
 
     pub fn place_shell_in_grid(&mut self, id: &str) {
-        let Some(owner) = self.tab(id).and_then(|t| t.shell_of.clone()) else {
+        let Some(owner) = self.tab(id).filter(|t| t.is_hidden_shell()).and_then(|t| t.shell_of.clone()) else {
             return;
         };
         self.peek = None;

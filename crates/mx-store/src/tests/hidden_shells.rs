@@ -356,3 +356,34 @@ async fn the_peek_preference_is_an_app_setting() {
     let e = rpc(&mut rig, &p, "settings.app.set", json!({"key": "hiddenShellPeek", "value": "x"})).await.unwrap_err();
     assert_eq!(e, RpcError::invalid("\"hiddenShellPeek\" é float ou beside"));
 }
+
+#[test]
+fn closing_the_peeked_shell_clears_the_peek() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.s.peek_shell("sh");
+    rig.s.close_tab("sh");
+    assert_eq!(rig.s.peek(), None);
+    rig.s.place_shell_in_grid("sh");
+    assert!(rig.s.tab("sh").is_none());
+}
+
+#[test]
+fn closing_the_owner_clears_the_peek_of_its_shell() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.s.peek_shell("sh");
+    rig.s.close_tab("c1");
+    assert_eq!(rig.s.peek(), None);
+}
+
+#[test]
+fn placing_an_already_placed_shell_does_nothing() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.s.select("c1");
+    rig.s.place_shell_in_grid("sh");
+    let order = rig.s.order();
+    rig.s.place_shell_in_grid("sh");
+    assert_eq!(rig.s.order(), order);
+}
