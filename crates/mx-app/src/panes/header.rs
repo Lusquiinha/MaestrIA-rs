@@ -48,7 +48,8 @@ pub struct Header {
     zoomed: bool,
     shared: bool,
     watches: Vec<(String, String)>,
-    shells: Vec<ShellChip>,
+    shells: usize,
+    shells_watched: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -130,7 +131,8 @@ impl Header {
                     (w.label().to_owned(), format!("{who} está esperando {} nesta aba", w.label()))
                 })
                 .collect(),
-            shells: shell_chips(store, &t.id),
+            shells: store.shells_of(&t.id).len(),
+            shells_watched: store.shells_of(&t.id).iter().any(|sh| !store.watches_on(&sh.id).is_empty()),
         }
     }
 
@@ -257,8 +259,8 @@ impl Header {
         if let Some((label, tooltip)) = self.watches.first() {
             chips.push(watch_chip(mx, &self.id, label, tooltip, self.watches.len()));
         }
-        if !self.shells.is_empty() {
-            chips.push(shells_chip(mx, &self.id, &self.shells));
+        if self.shells > 0 {
+            chips.push(shells_chip(mx, &self.id, self.shells, self.shells_watched));
         }
         let chips = div().flex().items_center().min_w_0().flex_1().children(dotted(mx, chips));
         let fade = if self.dim { 0.55 } else { 1. };
@@ -411,7 +413,7 @@ pub fn shells_label(n: usize) -> String {
     if n == 1 { "1 shell".to_owned() } else { format!("{n} shells") }
 }
 
-fn shells_chip(mx: &Mx, tab: &str, shells: &[ShellChip]) -> AnyElement {
+fn shells_chip(mx: &Mx, tab: &str, count: usize, watched: bool) -> AnyElement {
     let claude = tab.to_owned();
     div()
         .id(SharedString::from(format!("pane-shells:{tab}")))
@@ -430,8 +432,8 @@ fn shells_chip(mx: &Mx, tab: &str, shells: &[ShellChip]) -> AnyElement {
             crate::app::menus::open_at(crate::app::menus::Target::Shells(claude.clone()), ev.position(), cx);
         })
         .child(icon(Icon::Terminal, 12., mx.fg_dim))
-        .child(div().text_size(px(11.)).text_color(mx.fg_dim).child(shells_label(shells.len())))
-        .when(shells.iter().any(|s| s.watched), |d| d.child(icon(Icon::Notifications, 11., mx.accent)))
+        .child(div().text_size(px(11.)).text_color(mx.fg_dim).child(shells_label(count)))
+        .when(watched, |d| d.child(icon(Icon::Notifications, 11., mx.accent)))
         .into_any_element()
 }
 
@@ -589,12 +591,18 @@ mod tests {
         let c1 = r.claude("c1");
         let alone = r.claude("alone");
         let sh = r.hidden_shell(&c1, "build");
-        let of = |r: &crate::test_store::Rig, id: &str| Header::of(&r.s, &mx, r.s.tab(id).unwrap(), false, false).shells;
-        assert_eq!(of(&r, &c1), [ShellChip { id: sh.clone(), title: "build".into(), running: false, watched: false }]);
-        assert!(of(&r, &alone).is_empty());
+        let of = |r: &crate::test_store::Rig, id: &str| {
+            let h = Header::of(&r.s, &mx, r.s.tab(id).unwrap(), false, false);
+            (h.shells, h.shells_watched)
+        };
+        assert_eq!(shell_chips(&r.s, &c1), [ShellChip { id: sh.clone(), title: "build".into(), running: false, watched: false }]);
+        assert_eq!(of(&r, &c1), (1, false));
+        assert!(shell_chips(&r.s, &alone).is_empty());
+        assert_eq!(of(&r, &alone), (0, false));
         r.terms.edit(&sh, |l| l.running = true);
         r.wait_on(&sh);
-        assert_eq!(of(&r, &c1), [ShellChip { id: sh, title: "build".into(), running: true, watched: true }]);
+        assert_eq!(shell_chips(&r.s, &c1), [ShellChip { id: sh, title: "build".into(), running: true, watched: true }]);
+        assert_eq!(of(&r, &c1), (1, true));
     }
 
     #[test]

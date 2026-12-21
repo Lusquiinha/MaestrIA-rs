@@ -3,18 +3,28 @@ use gpui::{
     Styled, Window, div, px,
 };
 use mx_store::Store;
+use mx_term::TermMode;
 
 use crate::app::host::{StoreHost, update_store};
 use crate::app::icons::{Icon, icon};
 use crate::app::theme::{Mx, RADIUS};
 use crate::plugin_ui::{BACKDROP, card_size, end_rect, icon_button};
 use crate::plugin_ui::surface::TermViews;
+use crate::terminal_view::TerminalView;
 
 pub const PLACE: &str = "colocar na grade";
 pub const CLOSE: &str = "fechar (esc)";
 
 pub fn peek_title(claude: &str, shell: &str) -> String {
     format!("shell de {claude}: {shell}")
+}
+
+pub fn peek_takes_escape(alt_screen: bool) -> bool {
+    !alt_screen
+}
+
+pub fn escape_closes(view: Option<&Entity<TerminalView>>, cx: &App) -> bool {
+    peek_takes_escape(view.is_some_and(|v| v.read(cx).session().mode().contains(TermMode::ALT_SCREEN)))
 }
 
 #[derive(Default)]
@@ -29,7 +39,10 @@ impl Peek {
             self.focused = None;
             return None;
         };
-        let shell = store.tab(&id)?;
+        let Some(shell) = store.tab(&id) else {
+            self.focused = None;
+            return None;
+        };
         let claude = shell.shell_of.as_deref().map(|c| store.title_of(c)).unwrap_or_default();
         let title = peek_title(&claude, &store.title(shell));
         let view = terms.borrow().get(&id).cloned();
@@ -44,6 +57,7 @@ impl Peek {
         let viewport = (f32::from(viewport.width), f32::from(viewport.height));
         let rect = end_rect(viewport, card_size(viewport, None, None));
         let (place_host, close_host, key_host, back_host) = (host.clone(), host.clone(), host.clone(), host.clone());
+        let key_view = view.clone();
         let place_id = id.clone();
         let header = div()
             .h(px(44.))
@@ -74,7 +88,7 @@ impl Peek {
         let card = div()
             .id("shell-peek")
             .capture_key_down(move |ev: &KeyDownEvent, _, cx: &mut App| {
-                if ev.keystroke.key == "escape" {
+                if ev.keystroke.key == "escape" && escape_closes(key_view.as_ref(), cx) {
                     cx.stop_propagation();
                     update_store(&key_host, cx, Store::close_peek);
                 }
@@ -109,5 +123,34 @@ impl Peek {
             .on_mouse_down(MouseButton::Left, move |_, _, cx: &mut App| update_store(&back_host, cx, Store::close_peek))
             .child(card);
         Some(backdrop.into_any_element())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+    use mx_term::{GridSize, TerminalSession};
+    use mx_theme::TerminalPalette;
+
+    use super::*;
+
+    #[test]
+    fn escape_closes_the_peek_only_outside_the_alternate_screen() {
+        assert!(peek_takes_escape(false));
+        assert!(!peek_takes_escape(true));
+    }
+
+    #[gpui::test]
+    fn a_peek_over_a_full_screen_program_leaves_escape_to_it(cx: &mut TestAppContext) {
+        let size = GridSize { cols: 40, rows: 10, cell_width: 8, cell_height: 16 };
+        let session = TerminalSession::new(size, TerminalPalette::default(), 100);
+        let s = session.clone();
+        let (view, vcx) = cx.add_window_view(move |window, cx| TerminalView::for_session(s, &TerminalPalette::default(), window, cx));
+        assert!(vcx.read(|cx| escape_closes(Some(&view), cx)));
+        session.feed(b"\x1b[?1049h");
+        assert!(!vcx.read(|cx| escape_closes(Some(&view), cx)));
+        session.feed(b"\x1b[?1049l");
+        assert!(vcx.read(|cx| escape_closes(Some(&view), cx)));
+        assert!(vcx.read(|cx| escape_closes(None, cx)));
     }
 }
