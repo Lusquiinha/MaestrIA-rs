@@ -124,7 +124,7 @@ fn a_hidden_shell_follows_a_hibernated_claude() {
     rig.shell("sh");
     rig.tm("sh").shell_of = Some("c1".into());
     rig.tm("sh").embedded = true;
-    let mut other = restart_keeping(&mut rig, &["sh"]);
+    let other = restart_keeping(&mut rig, &["sh"]);
     let claude = other.s.tabs().iter().find(|t| t.id != "sh").unwrap().id.clone();
     assert!(other.t(&claude).hibernated);
     assert!(other.t("sh").embedded);
