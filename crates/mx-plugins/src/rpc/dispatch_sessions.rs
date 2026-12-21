@@ -7,7 +7,7 @@ use super::dispatch::{need, obj};
 use super::keys::parse_keys;
 use super::params::{is_true, opt_num, opt_text, text};
 use super::wait::{Until, WaitSpec, wait_for};
-use super::{OpenClaude, ReadTerminal, PluginHostApi, RpcError, SendKeys, SendText};
+use super::{OpenClaude, ReadTerminal, PluginHostApi, RpcError, SendKeys, SendText, Subscribe};
 use crate::permission::Permission;
 use crate::state::PluginInfo;
 
@@ -37,6 +37,8 @@ pub(super) async fn dispatch_sessions(
         "terminal.read" => read(api, p, params).await,
         "terminal.wait" => wait(api, p, params).await,
         "terminal.markCommands" => mark_commands(api, p, params).await,
+        "terminal.subscribe" => subscribe(api, p, params).await,
+        "terminal.unsubscribe" => unsubscribe(api, p, params).await,
         "terminal.screen" => screen(api, p, params).await,
         "terminal.write" => write(api, p, params).await,
         "terminal.sendKeys" => send_keys(api, p, params).await,
@@ -73,15 +75,39 @@ async fn typed(api: &dyn PluginHostApi, p: &PluginInfo, request: SendText) -> Re
     Ok(obj(&[("since", since)]))
 }
 
-async fn wait(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {
-    need(p, Permission::TerminalRead)?;
+fn wait_spec(params: &Obj) -> Result<WaitSpec, RpcError> {
     let until = Until::parse(&text(params, "until")?)?;
     let mut spec = WaitSpec::new(until)
         .timeout_secs(opt_num(params, "timeoutSec"))
         .context_lines(opt_num(params, "context"));
     spec.since = opt_num(params, "since").filter(|n| n.is_finite() && *n >= 0.0).map(|n| n as u64);
+    Ok(spec)
+}
+
+async fn wait(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {
+    need(p, Permission::TerminalRead)?;
+    let spec = wait_spec(params)?;
     let tap = api.terminal_output(p, opt_text(params, "tabId")).await?;
     Ok(wait_for(tap, spec).await)
+}
+
+async fn subscribe(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {
+    need(p, Permission::TerminalRead)?;
+    let request = Subscribe {
+        tab_id: opt_text(params, "tabId"),
+        caller_tab_id: opt_text(params, "callerTabId"),
+        until: text(params, "until")?,
+        spec: wait_spec(params)?,
+    };
+    let s = api.subscribe(p, request).await?;
+    let command = format!("curl -sS {}", s.url);
+    Ok(obj(&[("id", Value::from(s.id)), ("url", Value::from(s.url)), ("command", Value::from(command))]))
+}
+
+async fn unsubscribe(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {
+    need(p, Permission::TerminalRead)?;
+    let cancelled = api.unsubscribe(p, text(params, "id")?).await?;
+    Ok(obj(&[("cancelled", Value::from(cancelled))]))
 }
 
 const MAX_SCROLLBACK: usize = 10_000;

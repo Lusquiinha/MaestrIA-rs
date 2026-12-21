@@ -47,6 +47,7 @@ pub struct Header {
     files_open: bool,
     zoomed: bool,
     shared: bool,
+    watches: Vec<(String, String)>,
 }
 
 pub fn close_tooltip(shared: bool) -> String {
@@ -98,6 +99,15 @@ impl Header {
             files_open: false,
             zoomed: store.zoomed() == Some(t.id.as_str()),
             shared: store.shared_here(&t.id),
+            watches: store
+                .watches_on(&t.id)
+                .into_iter()
+                .map(|w| {
+                    let caller = w.caller_tab_id.as_deref().and_then(|c| store.tab(c)).map(|c| store.title(c));
+                    let who = caller.map_or_else(|| "Um claude".to_owned(), |c| format!("\"{c}\""));
+                    (w.label().to_owned(), format!("{who} está esperando {} nesta aba", w.label()))
+                })
+                .collect(),
         }
     }
 
@@ -220,6 +230,9 @@ impl Header {
         }
         if self.files > 0 {
             chips.push(files_chip(mx, &self.id, self.files, self.files_open, area));
+        }
+        if let Some((label, tooltip)) = self.watches.first() {
+            chips.push(watch_chip(mx, &self.id, label, tooltip, self.watches.len()));
         }
         let chips = div().flex().items_center().min_w_0().flex_1().children(dotted(mx, chips));
         let fade = if self.dim { 0.55 } else { 1. };
@@ -365,6 +378,28 @@ fn files_chip(mx: &Mx, tab: &str, count: usize, open: bool, area: &WeakEntity<Pa
                 .when(!open, |d| d.group_hover("pane-files", move |s| s.text_color(fg)))
                 .child(files_label(count)),
         )
+        .into_any_element()
+}
+
+const WATCH_LABEL_MAX: usize = 32;
+
+fn watch_chip(mx: &Mx, tab: &str, label: &str, tooltip: &str, count: usize) -> AnyElement {
+    let mut text: String = label.chars().take(WATCH_LABEL_MAX).collect();
+    if label.chars().count() > WATCH_LABEL_MAX {
+        text.push('…');
+    }
+    if count > 1 {
+        text.push_str(&format!(" +{}", count - 1));
+    }
+    div()
+        .id(SharedString::from(format!("pane-watch:{tab}")))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .tooltip(tip(tooltip.to_owned()))
+        .child(icon(Icon::Notifications, 11., mx.accent))
+        .child(div().text_size(px(11.)).font_family("Hack").text_color(mx.accent).child(text))
         .into_any_element()
 }
 

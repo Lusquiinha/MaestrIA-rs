@@ -6,7 +6,7 @@ use mx_core::model::{TabKind, Tint};
 use mx_core::ports::{OutputTap, TermScreen, TermText};
 use mx_plugins::rpc::{
     CreatedSession, Dir, Edge, FloatContent, HostResult, PanePlace, ScreenCreate, StripEntry, OpenClaude, OpenShell, ReadTerminal, SendKeys, SendText, SidebarUpdate,
-    SuggestionCreated, TabOwner, ViewOpen, ViewUpdate,
+    Subscribe, Subscribed, SuggestionCreated, TabOwner, ViewOpen, ViewUpdate,
 };
 use mx_plugins::ui::dialogs::{FormAnswer, InputRequest, PickRequest};
 use mx_plugins::ui::form::PluginForm;
@@ -122,6 +122,14 @@ impl PluginHostApi for FakeHost {
     fn terminal_output(&self, _: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, Arc<dyn OutputTap>> {
         self.rec(format!("output {tab_id:?}"));
         done(self.output.clone().ok_or_else(|| RpcError::invalid("a aba não é um terminal")))
+    }
+    fn subscribe(&self, _: &PluginInfo, r: Subscribe) -> HostResult<'_, Subscribed> {
+        self.rec(format!("subscribe {:?} {:?} {} {:?}", r.tab_id, r.caller_tab_id, r.until, r.spec.timeout));
+        done(Ok(Subscribed { id: "watch_1".into(), url: "http://127.0.0.1:9/watch/watch_1".into() }))
+    }
+    fn unsubscribe(&self, _: &PluginInfo, id: String) -> HostResult<'_, bool> {
+        self.rec(format!("unsubscribe {id}"));
+        done(Ok(id == "watch_1"))
     }
     fn write_terminal(&self, _: &PluginInfo, tab_id: Option<String>, data: String) -> HostResult<'_, ()> {
         self.rec(format!("write {tab_id:?} {data:?}"));

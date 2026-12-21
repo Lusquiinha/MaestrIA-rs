@@ -49,7 +49,7 @@ pub use msg::{StoreMsg, StoreSender, TaskDone};
 pub use notices::{Bell, NoticeEntry};
 pub use pane_undo::NOTHING_TO_UNDO;
 pub use placement::How;
-pub use plugins::{AppActionInfo, AppActions, DialogAnswer, DialogAsk, Effect, PluginDialog, PluginHost, PluginUi, ScreenInfo, StripBadge, StripItem};
+pub use plugins::{TabWatch, AppActionInfo, AppActions, DialogAnswer, DialogAsk, Effect, PluginDialog, PluginHost, PluginUi, ScreenInfo, StripBadge, StripItem};
 pub use ports::{Ports, StoreOptions};
 pub use prefs::Prefs;
 pub use readers::DocPlace;

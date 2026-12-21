@@ -70,7 +70,8 @@ MaestrIA mínima, e um plugin que pede uma mais nova é recusado ao carregar e m
   Tipos: `Dir`, `Edge`, `PlaceHow`, `PanePlace`, `StripEntry`, `ScreenCreate`. Ids de tela: `None` = sessões, `"<plugin>"` = tela própria, `"<plugin>/<nome>"` = tela livre.
 - Com `terminal.read`: `read_terminal(ReadTerminal { tab_id, scrollback })` → `{text, cursor, rows, cols}` (scrollback 0..10000);
   `terminal_output(tab_id)` → `Arc<dyn mx_core::ports::OutputTap>` (texto puro que a aba imprimiu, com offsets e marcas OSC 133),
-  usado por `terminal.wait` (`rpc::wait::{Until, WaitSpec, wait_for}`) e pelo `{since}` de `terminal.sendText`.
+  usado por `terminal.wait` (`rpc::wait::{Until, WaitSpec, wait_for}`) e pelo `{since}` de `terminal.sendText`;
+  `subscribe(Subscribe { tab_id, caller_tab_id, until, spec })` → `Subscribed { id, url }` e `unsubscribe(id)` → `bool` (`terminal.subscribe`/`unsubscribe`).
 - Com `app.control` (`dispatch_app`): `app.run` lista tudo mas recusa ações `ui` e `destructive` (e as que abrem sessão sem `sessions.create`, decidido no host); `tab.close {tabId, callerTabId?}` recusa a aba do próprio chamador, e claude/terminal alheio pede `sessions.close` (no host); `settings.*.get` recusa `key` que não seja texto; `ScreenCreate.scoped` é `Option<bool>` (ausente = não muda); `AppActionJson { id, label, key, ui, destructive, source }`.
 - Eventos novos (`PluginBus::emit`): `session.context`, `session.renamed` (`onSession`); `screen.changed`, `tab.screenChanged`, `tab.screensChanged`, `layout.changed`, `focus.changed` (só plugins já rodando com `layout`).
   `SessionJson` ganha `screen` (primária) e `screens` (todas). `CAPABILITIES` ganha `screens`, `layout`, `terminalRead`, `appControl`, `keybindings`, `strip`, `replicate` (todas `landed`).

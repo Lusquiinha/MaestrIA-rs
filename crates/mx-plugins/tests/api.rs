@@ -368,6 +368,23 @@ async fn mark_commands_types_the_shell_mark_setup_into_the_tab() {
 }
 
 #[tokio::test]
+async fn terminal_subscribe_answers_the_url_and_the_command_to_wait_in_the_background() {
+    let p = info(json!({"id": "p", "version": "1", "permissions": ["terminal.read"]}));
+    let params = json!({"tabId": "t", "callerTabId": "me", "until": "command-finished", "timeoutSec": 1800});
+    let (out, h) = call(FakeHost::default(), &p, "terminal.subscribe", params).await;
+    assert_eq!(
+        out.unwrap(),
+        json!({"id": "watch_1", "url": "http://127.0.0.1:9/watch/watch_1", "command": "curl -sS http://127.0.0.1:9/watch/watch_1"})
+    );
+    assert_eq!(h.calls(), [r#"subscribe Some("t") Some("me") command-finished 1800s"#]);
+    let (out, _) = call(FakeHost::default(), &p, "terminal.unsubscribe", json!({"id": "watch_1"})).await;
+    assert_eq!(out.unwrap(), json!({"cancelled": true}));
+    assert!(call(FakeHost::default(), &p, "terminal.subscribe", json!({"until": "("})).await.0.is_err());
+    let blind = info(json!({"id": "p", "version": "1", "permissions": ["terminal.write"]}));
+    assert!(call(FakeHost::default(), &blind, "terminal.subscribe", json!({"until": "x"})).await.0.is_err());
+}
+
+#[tokio::test]
 async fn terminal_wait_reads_output_from_since_and_needs_terminal_read() {
     let p = info(json!({"id": "p", "version": "1", "permissions": ["terminal.read"]}));
     let (out, h) = call(printed(), &p, "terminal.wait", json!({"tabId": "t", "until": "command-finished", "since": 0})).await;

@@ -20,6 +20,7 @@ const TITLE_MAX: usize = 80;
 #[derive(Default)]
 pub struct SessionExtras {
     pub(crate) portraits: HashMap<String, String>,
+    pub(crate) watches: super::watches::Watches,
     pub(crate) settle_tries: HashMap<String, u32>,
 }
 
@@ -44,7 +45,7 @@ impl Store {
             .map(|t| t.id.clone())
     }
 
-    fn session_tab(&self, tab_id: Option<String>) -> Result<String, RpcError> {
+    pub(crate) fn session_tab(&self, tab_id: Option<String>) -> Result<String, RpcError> {
         match tab_id {
             Some(id) => self.known_tab(id),
             None => self.live_target().ok_or_else(RpcError::no_session_on_screen),

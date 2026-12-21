@@ -9,6 +9,7 @@ pub mod server;
 pub mod setup;
 pub mod sh;
 pub mod usage;
+pub mod watch;
 
 pub use context::{ChipLevel, ContextUsage, format_tokens};
 pub use launch::{ClaudeLaunch, mcp_config_for, settings_for, settings_with_tools, user_status_line};
@@ -17,3 +18,4 @@ pub use server::{
     status_line_file,
 };
 pub use sh::sh_quote;
+pub use watch::{NoWatches, WatchOutcomes, new_watch_id, watch_url};

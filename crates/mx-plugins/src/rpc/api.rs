@@ -6,6 +6,7 @@ use std::sync::Arc;
 use mx_core::ports::{BoxFuture, OutputTap, TermKey, TermScreen, TermText};
 use serde_json::Value;
 
+use super::wait::WaitSpec;
 use super::{BadgeUpdate, RfwUpdate, RpcError};
 use crate::floats::FloatCorner;
 use crate::host_json::{AppActionJson, ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
@@ -26,6 +27,20 @@ pub struct SendText {
     pub text: String,
     pub submit: bool,
     pub tab_id: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Subscribe {
+    pub tab_id: Option<String>,
+    pub caller_tab_id: Option<String>,
+    pub until: String,
+    pub spec: WaitSpec,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Subscribed {
+    pub id: String,
+    pub url: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -181,6 +196,8 @@ pub trait PluginHostApi: Send + Sync {
     fn read_terminal(&self, plugin: &PluginInfo, request: ReadTerminal) -> HostResult<'_, TermText>;
     fn read_screen(&self, plugin: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, TermScreen>;
     fn terminal_output(&self, plugin: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, Arc<dyn OutputTap>>;
+    fn subscribe(&self, plugin: &PluginInfo, request: Subscribe) -> HostResult<'_, Subscribed>;
+    fn unsubscribe(&self, plugin: &PluginInfo, id: String) -> HostResult<'_, bool>;
     fn write_terminal(&self, plugin: &PluginInfo, tab_id: Option<String>, data: String) -> HostResult<'_, ()>;
     fn open_claude(&self, plugin: &PluginInfo, request: OpenClaude) -> HostResult<'_, String>;
     fn open_shell(&self, plugin: &PluginInfo, request: OpenShell) -> HostResult<'_, String>;

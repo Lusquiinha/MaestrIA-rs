@@ -3,7 +3,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use chrono::TimeDelta;
-use mx_core::ports::{BoxFuture, Clock, HookServer, Notifier, PluginBus, Term, TermFactory, TermInput, TermKey, TermScreen, TermText};
+use mx_core::ports::{
+    BoxFuture, Clock, HookServer, Notifier, OutputTap, PluginBus, Term, TermFactory, TermInput, TermKey, TermOutput, TermScreen,
+    TermText,
+};
 use mx_core::text::Time;
 use serde_json::Value;
 
@@ -54,7 +57,7 @@ pub struct TermLog {
     pub read_scrollbacks: Vec<usize>,
 }
 
-pub struct FakeTerm(Arc<Mutex<TermLog>>);
+pub struct FakeTerm(Arc<Mutex<TermLog>>, Option<Arc<dyn OutputTap>>);
 
 impl FakeTerm {
     fn log(&self) -> std::sync::MutexGuard<'_, TermLog> {
@@ -162,6 +165,10 @@ impl Term for FakeTerm {
         self.log().styled.clone()
     }
 
+    fn output(&self) -> Option<Arc<dyn OutputTap>> {
+        self.1.clone()
+    }
+
     fn write_raw(&mut self, bytes: &[u8]) {
         self.log().raw.push(String::from_utf8_lossy(bytes).into_owned());
     }
@@ -180,9 +187,14 @@ pub struct FakeTerms {
     live: Mutex<Vec<String>>,
     finished: Mutex<Vec<(String, i32, bool)>>,
     pub without_daemon: std::sync::atomic::AtomicBool,
+    pub outputs: Mutex<HashMap<String, Arc<dyn OutputTap>>>,
 }
 
 impl FakeTerms {
+    fn output_of(&self, tab: &str) -> Option<Arc<dyn OutputTap>> {
+        self.outputs.lock().unwrap().get(tab).cloned()
+    }
+
     pub fn log(&self, tab: &str) -> TermLog {
         self.logs
             .lock()
@@ -229,7 +241,7 @@ impl TermFactory for FakeTerms {
     fn create(&self, tab_id: &str) -> Box<dyn Term> {
         let log = Arc::new(Mutex::new(TermLog::default()));
         self.logs.lock().unwrap().insert(tab_id.to_owned(), log.clone());
-        Box::new(FakeTerm(log))
+        Box::new(FakeTerm(log, self.output_of(tab_id)))
     }
 
     fn keeps_sessions(&self) -> bool {
@@ -253,7 +265,47 @@ impl TermFactory for FakeTerms {
         drop(live);
         let log = Arc::new(Mutex::new(log));
         self.logs.lock().unwrap().insert(tab_id.to_owned(), log.clone());
-        Some(Box::new(FakeTerm(log)))
+        Some(Box::new(FakeTerm(log, self.output_of(tab_id))))
+    }
+}
+
+pub struct FakeOutput {
+    out: Mutex<TermOutput>,
+    pulse: tokio::sync::watch::Sender<u64>,
+}
+
+impl Default for FakeOutput {
+    fn default() -> Self {
+        FakeOutput { out: Mutex::default(), pulse: tokio::sync::watch::channel(0).0 }
+    }
+}
+
+impl FakeOutput {
+    pub fn print(&self, text: &str) {
+        let mut o = self.out.lock().unwrap();
+        o.text.push_str(text);
+        o.end += text.len() as u64;
+        o.version += 1;
+        self.pulse.send_replace(o.version);
+    }
+}
+
+impl OutputTap for FakeOutput {
+    fn end(&self) -> u64 {
+        self.out.lock().unwrap().end
+    }
+
+    fn read(&self, from: u64) -> TermOutput {
+        let o = self.out.lock().unwrap();
+        let from = from.min(o.end);
+        TermOutput { text: o.text[from as usize..].to_owned(), from, ..o.clone() }
+    }
+
+    fn changed(&self, version: u64) -> BoxFuture<'static, ()> {
+        let mut rx = self.pulse.subscribe();
+        Box::pin(async move {
+            let _ = rx.wait_for(|v| *v != version).await;
+        })
     }
 }
 

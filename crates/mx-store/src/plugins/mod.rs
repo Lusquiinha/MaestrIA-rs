@@ -12,6 +12,7 @@ mod sessions;
 mod strip;
 mod tools;
 mod views;
+mod watches;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -31,6 +32,7 @@ pub use app_control::{AppActionInfo, AppActions};
 pub use free_screens::ScreenInfo;
 pub use host::PluginHost;
 pub use strip::{StripBadge, StripItem};
+pub use watches::TabWatch;
 
 use crate::changes::Areas;
 use crate::msg::{StoreMsg, StoreSender};
