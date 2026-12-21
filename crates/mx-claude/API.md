@@ -11,7 +11,9 @@ Spec: `docs/spec/03-claude-integration.md`. State dir is always a parameter (nev
 - `.port()`, `.running()`, `.stop().await` (abort; also on drop), `.status_line_file()`,
   `.settings_for(tab, cwd, home)`, `.mcp_config_for(tab)`, `.set_sink(Arc<dyn SuggestionSink>)`
   (before it is set, `NoSink` answers "no panel"), `.set_plugin_tools(Arc<dyn PluginTools>)` (default
-  `NoTools`; its names also go into `.settings_for`'s allow-list).
+  `NoTools`; its names also go into `.settings_for`'s allow-list), `.set_watches(Arc<dyn WatchOutcomes>)`
+  (default `NoWatches`): `GET /watch/<id>` awaits `outcome(id)` and answers it as one JSON line, or 404.
+  `new_watch_id()` (`watch_<8 hex>`), `watch_url(port, id)`.
 - `ServerEvent::Hook { tab_id, name, payload }` (raw payload for mx-core's reducer) and
   `ServerEvent::Status { tab_id, payload }` (feed to `ContextUsage::from_status_line`).
 - `STATUS_LINE_SCRIPT` (byte-identical), `port_file(dir)`, `status_line_file(dir)`.

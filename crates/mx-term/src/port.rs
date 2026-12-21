@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 
 use mx_core::persist::CursorShape;
-use mx_core::ports::{BoxFuture, Term, TermFactory, TermScreen, TermText};
+use mx_core::ports::{BoxFuture, OutputTap, Term, TermFactory, TermScreen, TermText};
 use mx_theme::TerminalPalette;
 
 use crate::ptyd::Ptyd;
@@ -78,6 +78,10 @@ impl Term for TerminalSession {
 
     fn write_raw(&mut self, bytes: &[u8]) {
         self.write(bytes);
+    }
+
+    fn output(&self) -> Option<Arc<dyn OutputTap>> {
+        Some(self.shared.port.output.clone())
     }
 }
 

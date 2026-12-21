@@ -15,6 +15,7 @@ use tokio::task::JoinHandle;
 
 use crate::launch::{mcp_config_for, settings_with_tools};
 use crate::mcp::{self, NoSink, NoTools, PluginTools, SuggestionSink};
+use crate::watch::{NoWatches, WatchOutcomes};
 
 pub const STATUS_LINE_SCRIPT: &str = include_str!("statusline.sh");
 
@@ -72,6 +73,7 @@ pub fn prune_launch_files(state_dir: &Path) {
 
 type SharedSink = Arc<RwLock<Arc<dyn SuggestionSink>>>;
 type SharedTools = Arc<RwLock<Arc<dyn PluginTools>>>;
+type SharedWatches = Arc<RwLock<Arc<dyn WatchOutcomes>>>;
 
 #[derive(Clone)]
 struct Shared {
@@ -79,6 +81,7 @@ struct Shared {
     events: UnboundedSender<ServerEvent>,
     sink: SharedSink,
     tools: SharedTools,
+    watches: SharedWatches,
 }
 
 pub struct HookServer {
@@ -86,6 +89,7 @@ pub struct HookServer {
     state_dir: PathBuf,
     sink: SharedSink,
     tools: SharedTools,
+    watches: SharedWatches,
     tasks: Vec<JoinHandle<()>>,
 }
 
@@ -101,11 +105,13 @@ impl HookServer {
 
         let sink: SharedSink = Arc::new(RwLock::new(Arc::new(NoSink)));
         let tools: SharedTools = Arc::new(RwLock::new(Arc::new(NoTools)));
+        let watches: SharedWatches = Arc::new(RwLock::new(Arc::new(NoWatches)));
         let shared = Shared {
             port,
             events,
             sink: sink.clone(),
             tools: tools.clone(),
+            watches: watches.clone(),
         };
         let mut tasks = vec![serve(listener, shared.clone())];
         for old in past {
@@ -124,6 +130,7 @@ impl HookServer {
             state_dir: state_dir.to_owned(),
             sink,
             tools,
+            watches,
             tasks,
         })
     }
@@ -142,6 +149,10 @@ impl HookServer {
 
     pub fn set_plugin_tools(&self, tools: Arc<dyn PluginTools>) {
         *self.tools.write().unwrap_or_else(|e| e.into_inner()) = tools;
+    }
+
+    pub fn set_watches(&self, watches: Arc<dyn WatchOutcomes>) {
+        *self.watches.write().unwrap_or_else(|e| e.into_inner()) = watches;
     }
 
     fn plugin_tools(&self) -> Arc<dyn PluginTools> {
@@ -309,6 +320,9 @@ async fn route(
     if first == Some("mcp") {
         return mcp_route(&shared, &method, &tab_id, &body).await;
     }
+    if first == Some("watch") {
+        return watch_route(&shared, &method, &tab_id).await;
+    }
     if let Some(payload) = payload_of(&body) {
         let name = payload
             .get("hook_event_name")
@@ -358,6 +372,20 @@ async fn mcp_route(shared: &Shared, method: &Method, tab_id: &str, body: &[u8]) 
     match mcp::handle_body(body, tab_id, sink.as_ref(), tools.as_ref()).await {
         None => empty(StatusCode::ACCEPTED),
         Some(answer) => json_response(StatusCode::OK, answer.to_string()),
+    }
+}
+
+async fn watch_route(shared: &Shared, method: &Method, id: &str) -> Response {
+    if method != Method::GET {
+        return empty(StatusCode::METHOD_NOT_ALLOWED);
+    }
+    let watches = shared.watches.read().unwrap_or_else(|e| e.into_inner()).clone();
+    match watches.outcome(id) {
+        Some(outcome) => json_response(StatusCode::OK, format!("{}\n", outcome.await)),
+        None => json_response(
+            StatusCode::NOT_FOUND,
+            format!("{}\n", serde_json::json!({"status": "unknown", "error": format!("nenhuma espera \"{id}\"")})),
+        ),
     }
 }
 

@@ -92,6 +92,7 @@ impl StoreHost {
         if let Some(server) = &hooks.server {
             server.set_sink(store.sink());
             server.set_plugin_tools(store.plugin_tools(plugins.clone()));
+            server.set_watches(store.watch_outcomes());
         }
         let sender = store.sender();
         let exits = sender.clone();

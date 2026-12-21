@@ -79,7 +79,9 @@ Group(idx of 4)} chosen_tint_of reading() last_import() matches(t) hits() has_hi
 - Ingest: `apply(StoreMsg)`, `apply_hook apply_status apply_agents`.
 - Flows: `queue start_flow hold_for pump_flows advance descends_from`; free `shell_label handoff_text`.
 - Suggestions: `sink() -> Arc<dyn SuggestionSink>` (hand to `HookServer::set_sink`),
-  `plugin_tools(Plugins) -> Arc<dyn PluginTools>` (hand to `HookServer::set_plugin_tools`), `suggest withdraw
+  `plugin_tools(Plugins) -> Arc<dyn PluginTools>` (hand to `HookServer::set_plugin_tools`),
+  `watch_outcomes() -> Arc<dyn WatchOutcomes>` (hand to `HookServer::set_watches`), `watches_on(tab) -> Vec<&TabWatch>`
+  (`TabWatch { id, tab_id, until, caller_tab_id }`, `.label()`), `suggest withdraw
   pending_suggestion settled_as suggestion_of dismiss_suggestion run_suggestion_here start_suggestion_here
   track_suggestion untrack_suggestion start_suggestion_in_plugin suggestion_taker`.
 
