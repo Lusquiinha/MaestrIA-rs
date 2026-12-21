@@ -34,7 +34,7 @@ Spec: `docs/spec/03-claude-integration.md`. State dir is always a parameter (nev
 - `SuggestionQueued { task: TaskRef, pending: Vec<TaskRef>, evicted: Vec<TaskRef> }`,
   `TaskRef { id, title }`, `Withdrawal { withdrawn, already: Option<SuggestionEnd> }`,
   `SuggestionEnd::{Started, Dismissed}`, `NoSink`.
-- `trait PluginTools: Send + Sync` — `list() -> Vec<Value>` (MCP descriptors), `call(tab, name, args)
+- `trait PluginTools: Send + Sync` — `instructions() -> Vec<String>` (padrão vazio; entra no `initialize` depois de `INSTRUCTIONS`, separados por linha em branco), `list() -> Vec<Value>` (MCP descriptors), `call(tab, name, args)
   -> BoxFuture<Option<Value>>` (None ⇒ `-32602 unknown tool`); `NoTools`.
 - `new_task_id()` (`task_` + 8 hex, CSPRNG), `is_task_id`, `MAX_PENDING = 20`,
   `MAX_PROMPT = 32000` (UTF-16), `PROTOCOL_VERSION`, `SERVER_NAME`, `tool_names()`,

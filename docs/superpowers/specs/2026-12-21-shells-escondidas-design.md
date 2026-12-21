@@ -71,7 +71,7 @@ O Lucas escolheu a 1.
 ### Espiar e trazer para a frente
 
 - Configuração do app `hiddenShellPeek`: `"float"` (padrão) ou `"beside"`.
-- **float:** janela flutuante (o modal do host, o mesmo mecanismo que hoje mostra o terminal do btop) com o terminal real da shell, teclado nele, título "shell de <sessão>: <título>", e os botões **colocar na grade** e **fechar janela** (esc também fecha). Fechar a janela só esconde; a shell continua.
+- **float:** janela flutuante (o modal do host, o mesmo mecanismo que hoje mostra o terminal do btop) com o terminal real da shell, teclado nele, título "shell de <sessão>: <título>", e os botões **colocar na grade** e **fechar janela** (esc também fecha, só quando a shell não está na tela alternada: vim/less/htop recebem o esc; o botão "fechar (esc)" e o clique fora sempre fecham). Fechar a janela só esconde; a shell continua.
 - **beside:** coloca a shell na grade ao lado do painel do Claude.
 - **Colocar na grade** (pelo botão, ou com a preferência `beside`): a shell entra na grade como um painel comum, **continua ligada à sessão** (fecha junto, conta para a hibernação, segue no chip). Tirar do painel (o × do cabeçalho) volta a escondê-la em vez de fechar o processo.
 - O Claude traz para a frente com `control_tabs focus` numa shell dele: abre conforme a preferência e põe o teclado nela. *(escolha minha: reaproveitar `focus` em vez de uma ação nova.)* Se o Lucas está em outra tela/desktop, a janela por cima aparece na tela atual; `beside` leva o painel do Claude junto para a tela atual só se ele já estiver nela, senão cai no `float`.
@@ -79,7 +79,7 @@ O Lucas escolheu a 1.
 ### Ciclo de vida
 
 - Fechar a sessão do Claude (encerrar, não só tirar do painel) fecha as shells dela. Se alguma está sendo esperada (`subscribe` ativo) ou tem processo rodando, a Maestria pergunta antes, nomeando as shells.
-- *(escolha minha)* Caminhos de fechar: o fechar da interface e o `control_close_tab` (que já pergunta ao usuário) incluem as shells na pergunta. O `session.close` de um plugin fecha sem perguntar, como já faz hoje com a sessão: o plugin decidiu. Sair do app não fecha nada: as shells ficam no ptyd como as outras abas.
+- *(escolha minha)* Caminhos de fechar: o fechar da interface incluem as shells na pergunta (só o fechar de uma sessão do Claude pela interface pergunta). O `control_close_tab` não acrescenta pergunta: o próprio prompt de permissão do Claude Code é o pedido. O `session.close` de um plugin fecha sem perguntar, como já faz hoje com a sessão: o plugin decidiu. Sair do app não fecha nada: as shells ficam no ptyd como as outras abas.
 - *(escolha minha)* Reiniciar o app: a shell escondida volta ligada à sessão só se o ptyd ainda tem o processo dela. Se o processo não sobreviveu (ptyd desligado, Windows, ptyd parado na saída), ela é descartada em vez de reaberta vazia: uma shell nova, sem o ssh, não é a que o Claude conhecia. Persistência: `shell_of` (e o `embedded` que ela implica) entra no `PaneEntry`.
 - O processo do Claude morrer (`exited`) não fecha as shells; só fechar a aba fecha.
 - Shell cujo processo sai (o usuário digitou `exit`, o ssh caiu) some do chip.

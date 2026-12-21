@@ -116,5 +116,8 @@ Group(idx of 4)} chosen_tint_of reading() last_import() matches(t) hits() has_hi
   → `view.action {viewId: "strip", action: item}` to the owner. `StripBadge` = `waiting`/`working`. Gone with the
   plugin. A scoped screen (`screen_scoped`) lists only the tabs that are on the current screen (`is_on`).
 
+## Hidden shells
+`Tab.shell_of` links a shell to its Claude tab (saved in `PaneEntry`; restore keeps it only when the daemon kept the process). Hidden shells are off the grid and the sidebar, close with their Claude, close when their process exits, and are skipped by away-hibernation. A session with a hidden shell under an active `terminal.subscribe` is not hibernated (auto, by hand or `session.hibernate`: `hibernate_refusal`). `select`/`focus_pane`/`session.focus` on a hidden shell peeks it (`peek_shell`/`close_peek`, float or beside from the `hiddenShellPeek` pref); `place_shell_in_grid` puts it in the grid and dismissing it there hides it again. Module `hidden_shells`.
+
 ## Test fakes (`testing`)
 `FakeClock`, `FakeTerms` (+`TermLog`, `give_pid`, `exit`), `FakeNotifier`, `FakeBus`, `FakeHooks`.
