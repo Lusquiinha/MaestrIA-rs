@@ -126,6 +126,7 @@ pub fn run_action(store: &mut Store, a: Action) -> Option<UiRequest> {
             None => store.show_banner(NOTHING_TO_PIN),
             Some(id) => store.toggle_pin(&id),
         },
+        Action::Close if store.peek().is_some() => store.close_peek(),
         Action::Close => match focused.filter(|id| !store.shared_here(id)) {
             Some(id) if crate::app::confirms::close_session_needs_asking(store, &id).is_some() => {
                 return Some(UiRequest::CloseSession { tab_id: id });
