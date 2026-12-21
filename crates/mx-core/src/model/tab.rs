@@ -424,7 +424,8 @@ impl Tab {
         if self.memberships.len() > 1 {
             m.insert("screens".into(), self.memberships.iter().map(Membership::to_json).collect());
         }
-        if matches!(self.kind, TabKind::Shell | TabKind::Claude) && !self.exited && !self.hibernated {
+        let live = !self.exited && !self.hibernated;
+        if (matches!(self.kind, TabKind::Shell | TabKind::Claude) && live) || (self.kind == TabKind::Claude && self.resumable() && !self.exited) {
             m.insert("tabId".into(), json!(self.id));
         }
         Value::Object(m)

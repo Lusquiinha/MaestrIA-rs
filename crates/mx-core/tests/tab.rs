@@ -96,7 +96,8 @@ fn hibernated_and_pinned_and_done_live_in_the_layout_not_the_recipe() {
             "touched",
             "done",
             "hibernated",
-            "pinned"
+            "pinned",
+            "tabId"
         ]
     );
 }

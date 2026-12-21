@@ -83,3 +83,33 @@ fn session_json_names_the_shell_owner() {
     assert_eq!(sh["shellOf"], json!("c1"));
     assert!(c1.get("shellOf").is_none());
 }
+
+#[test]
+fn a_hidden_shell_follows_a_hibernated_claude() {
+    let mut rig = Rig::new();
+    rig.s1();
+    rig.panel("c1");
+    rig.tm("c1").session_id = Some("sess-1".into());
+    rig.tm("c1").hibernated = true;
+    rig.shell("sh");
+    rig.tm("sh").shell_of = Some("c1".into());
+    rig.tm("sh").embedded = true;
+    let layout = rig.s.config().layout.unwrap();
+    let mut other = Rig::new();
+    let root = setup(&mut other);
+    let panes: Vec<_> = layout
+        .panes
+        .into_iter()
+        .map(|mut p| {
+            p.insert("folderRoot".into(), json!(root));
+            p.insert("cwd".into(), json!(root));
+            p
+        })
+        .collect();
+    other.terms.still_running("sh");
+    restore(&mut other, panes);
+    let claude = other.s.tabs().iter().find(|t| t.id != "sh").unwrap().id.clone();
+    assert!(other.t(&claude).hibernated);
+    assert!(other.t("sh").embedded);
+    assert_eq!(other.t("sh").shell_of.as_deref(), Some(claude.as_str()));
+}
