@@ -144,6 +144,22 @@ async fn open_shell_with_shell_of_hides_it_under_the_claude() {
 }
 
 #[tokio::test]
+async fn a_hidden_shell_without_cwd_opens_where_its_claude_is() {
+    let mut rig = Rig::new();
+    rig.s1();
+    rig.folder("/other", "outro");
+    rig.add_tab("c1", "/other", TabKind::Claude, "/other/sub", Some("c1"));
+    rig.panel("x");
+    rig.s.select("x");
+    let out = rpc(&mut rig, &with(&["sessions.create"]), "session.openShell", json!({"shellOf": "c1"}))
+        .await
+        .unwrap();
+    let tab = rig.t(out["tabId"].as_str().unwrap());
+    assert_eq!(tab.cwd, "/other/sub");
+    assert_eq!(tab.folder_root, "/other");
+}
+
+#[tokio::test]
 async fn open_shell_refuses_a_shell_of_that_is_not_a_live_claude() {
     let mut rig = Rig::new();
     rig.s1();
