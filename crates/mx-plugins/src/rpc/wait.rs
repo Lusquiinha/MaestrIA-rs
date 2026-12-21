@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use mx_core::ports::{OutputTap, ShellMark, TermOutput};
@@ -112,7 +112,7 @@ impl Scan {
         Some(json!({
             "status": "matched",
             "match": m.as_str(),
-            "text": clip_head(&text[first..last]),
+            "text": shown(&text[first..last]),
             "next": end,
             "end": whole.end,
             "truncated": whole.from > since,
@@ -129,7 +129,7 @@ impl Scan {
                     return Some(json!({
                         "status": "finished",
                         "exitCode": code,
-                        "output": clip_head(&whole.text[..end]),
+                        "output": shown(&whole.text[..end]),
                         "next": offset,
                         "end": whole.end,
                         "truncated": whole.from > self.output_start.unwrap_or(since),
@@ -148,7 +148,7 @@ fn ended(out: &TermOutput, since: u64, status: &str, extra: Value) -> Value {
     let tail = back_lines(text, line_start(text, text.len()), TAIL_LINES);
     let mut v = json!({
         "status": status,
-        "tail": clip_head(&text[tail..]),
+        "tail": shown(&text[tail..]),
         "end": out.end,
         "truncated": out.from > since,
     });
@@ -189,6 +189,12 @@ fn forward_lines(text: &str, from: usize, lines: usize) -> usize {
         end = text[end + 1..].find('\n').map_or(text.len(), |n| end + 1 + n);
     }
     end
+}
+
+fn shown(text: &str) -> String {
+    static PROMPT_SP: OnceLock<Regex> = OnceLock::new();
+    let re = PROMPT_SP.get_or_init(|| Regex::new(r"(?m)^[%#] {8,}\n \n?").unwrap());
+    clip_head(&re.replace_all(text, "")).to_owned()
 }
 
 fn clip_head(text: &str) -> &str {
@@ -331,6 +337,17 @@ mod tests {
         tap.print("$ ", &[(0, ShellMark::Finished(Some(0)))]);
         let v = waiting.await.unwrap();
         assert_eq!((v["status"].as_str(), v["output"].as_str()), (Some("finished"), Some("REINDEX\n")));
+    }
+
+    #[tokio::test]
+    async fn drops_the_partial_line_marker_zsh_prints_before_its_prompt() {
+        let tap = Tap::new();
+        let waiting = tokio::spawn(wait_for(tap.clone(), WaitSpec::new(Until::CommandFinished)));
+        tokio::task::yield_now().await;
+        let sp = format!("%{}\n \n", " ".repeat(40));
+        let text = format!("feito\n100%\n{sp}");
+        tap.print(&text, &[(0, ShellMark::OutputStart), (text.len(), ShellMark::Finished(Some(0)))]);
+        assert_eq!(waiting.await.unwrap()["output"], "feito\n100%\n");
     }
 
     #[tokio::test]
