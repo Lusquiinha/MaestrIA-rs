@@ -46,8 +46,7 @@ impl Store {
 
     pub fn close_tab(&mut self, id: &str) -> Option<Tab> {
         let at = self.pos(id)?;
-        let shells: Vec<String> = self.shells_of(id).into_iter().map(|t| t.id.clone()).collect();
-        for shell in shells {
+        for shell in self.every_shell_of(id) {
             self.close_tab(&shell);
         }
         let at = self.pos(id).unwrap_or(at);

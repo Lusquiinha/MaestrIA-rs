@@ -10,6 +10,9 @@ impl Store {
     }
 
     pub(crate) fn announce_layout(&mut self) {
+        if !self.plugin.layout_dirty.is_empty() {
+            self.hide_stray_shells();
+        }
         for screen in std::mem::take(&mut self.plugin.layout_dirty) {
             self.tell_layout("layout.changed", json!({"screen": screen}));
         }

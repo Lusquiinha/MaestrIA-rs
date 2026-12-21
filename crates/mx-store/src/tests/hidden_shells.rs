@@ -437,3 +437,111 @@ fn a_hidden_shell_whose_claude_did_not_come_back_is_closed() {
     assert!(rig.s.tab("sh").is_none());
     assert_eq!(rig.terms.log("sh").kills, 1);
 }
+
+fn placed(rig: &mut Rig) {
+    claude_with_shell(rig);
+    rig.s.select("c1");
+    rig.s.place_shell_in_grid("sh");
+    rig.s.take_changes();
+}
+
+fn is_hidden(rig: &Rig, id: &str) -> bool {
+    rig.t(id).embedded && !rig.s.order().contains(&id.to_owned())
+}
+
+#[tokio::test]
+async fn a_placed_shell_a_plugin_unplaces_is_hidden_again() {
+    let mut rig = Rig::new();
+    placed(&mut rig);
+    rpc(&mut rig, &with(&["layout"]), "pane.unplace", json!({"tabId": "sh"})).await.unwrap();
+    assert!(is_hidden(&rig, "sh"));
+    assert_eq!(rig.s.shells_of("c1").len(), 1);
+}
+
+#[test]
+fn undoing_the_placement_hides_the_shell_again() {
+    let mut rig = Rig::new();
+    placed(&mut rig);
+    assert!(rig.s.undo_panes());
+    rig.s.take_changes();
+    assert!(is_hidden(&rig, "sh"));
+}
+
+#[test]
+fn a_placed_shell_that_exits_is_closed() {
+    let mut rig = Rig::new();
+    placed(&mut rig);
+    rig.terms.edit("sh", |l| l.exited = true);
+    rig.s.on_term_exit("sh", Some(0));
+    assert!(rig.s.tab("sh").is_none());
+}
+
+#[test]
+fn closing_a_claude_closes_even_its_exited_shells() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.tm("sh").exited = true;
+    rig.s.close_tab("c1");
+    assert!(rig.s.tab("sh").is_none());
+}
+
+#[test]
+fn clicking_a_placed_shell_focuses_it() {
+    let mut rig = Rig::new();
+    placed(&mut rig);
+    rig.s.select("c1");
+    rig.s.peek_shell("sh");
+    assert_eq!(rig.s.peek(), None);
+    assert_eq!(rig.s.focused_tab_id().as_deref(), Some("sh"));
+    assert!(!rig.t("sh").embedded);
+}
+
+fn shell_placed_on_desk_2() -> Rig {
+    let mut rig = super::free_screens::desk();
+    rig.shell("sh");
+    rig.tm("sh").shell_of = Some("right".into());
+    rig.tm("sh").embedded = true;
+    rig.s.move_to_screen("right", Some("desk/2".into()), true).unwrap();
+    rig.s.select("right");
+    rig.s.place_shell_in_grid("sh");
+    rig.s.take_changes();
+    assert!(rig.s.tree_of(Some("desk/2")).is_some_and(|t| t.has("sh")));
+    rig
+}
+
+#[test]
+fn clicking_a_shell_placed_on_another_desktop_hides_and_peeks_it() {
+    let mut rig = shell_placed_on_desk_2();
+    rig.s.enter_screen(None).unwrap();
+    rig.s.peek_shell("sh");
+    assert_eq!(rig.s.screen(), None);
+    assert_eq!(rig.s.peek(), Some("sh"));
+    assert!(rig.t("sh").embedded);
+    assert!(!rig.s.tree_of(Some("desk/2")).is_some_and(|t| t.has("sh")));
+}
+
+#[test]
+fn placing_a_shell_again_stays_on_the_desktop_of_its_claude() {
+    let mut rig = shell_placed_on_desk_2();
+    rig.s.dismiss("sh");
+    rig.s.move_to_screen("right", None, true).unwrap();
+    assert_eq!(rig.s.screen(), None);
+    rig.s.select("right");
+    rig.s.place_shell_in_grid("sh");
+    assert_eq!(rig.s.screen(), None);
+    let order = rig.s.order();
+    let at = order.iter().position(|t| t == "right").unwrap();
+    assert_eq!(order.get(at + 1).map(String::as_str), Some("sh"));
+}
+
+#[test]
+fn a_restored_hidden_shell_belongs_to_no_desktop() {
+    let mut rig = Rig::new();
+    let root = setup(&mut rig);
+    rig.terms.still_running("c1");
+    rig.terms.still_running("sh");
+    let mut sh = pane(&root, "shell", "sh", Some("c1"));
+    sh.insert("screen".into(), json!("desk/2"));
+    restore(&mut rig, vec![pane(&root, "claude", "c1", None), sh]);
+    assert!(rig.t("sh").memberships.is_empty());
+}

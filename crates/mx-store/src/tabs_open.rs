@@ -277,7 +277,7 @@ impl Store {
         if self.terms.get(id).is_some_and(|t| !t.exited()) {
             return;
         }
-        if tab.is_hidden_shell() {
+        if tab.shell_of.is_some() {
             self.close_tab(id);
             return;
         }

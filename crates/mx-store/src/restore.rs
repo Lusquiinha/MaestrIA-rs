@@ -117,7 +117,9 @@ impl Store {
                     tab.done = entry.done;
                     tab.in_active_tray = entry.in_active_tray;
                     tab.hotkey = entry.hotkey.as_deref().and_then(crate::tabs_ops::valid_hotkey);
-                    tab.memberships = entry.memberships.clone();
+                    if entry.shell_of.is_none() {
+                        tab.memberships = entry.memberships.clone();
+                    }
                     if known_group.is_some() {
                         tab.group_id = known_group;
                     }
