@@ -26,6 +26,7 @@ use crate::ptyd::Stream as UnixStream;
 
 use crate::events::Fanout;
 use crate::frames::VtFrameGate;
+use crate::output::OutputLog;
 use crate::scrubber::VtScrubber;
 use crate::session::{GridSize, TermEvent};
 use crate::sticky::StickyClock;
@@ -114,6 +115,7 @@ pub(crate) struct Port {
     pub size: Mutex<GridSize>,
     pub palette: Mutex<Arc<TerminalPalette>>,
     pub sticky: Arc<StickyClock>,
+    pub output: Arc<OutputLog>,
 }
 
 impl Port {
@@ -248,6 +250,7 @@ impl Feeder {
         if self.out.is_empty() {
             return;
         }
+        port.output.feed(&self.out);
         self.parser.advance(&mut *term.lock(), &self.out);
         if self.parser.sync_bytes_count() < self.out.len() {
             port.wake();

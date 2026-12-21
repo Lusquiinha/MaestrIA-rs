@@ -1,9 +1,9 @@
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use chrono::NaiveDate;
 use mx_plugins::host_json::{AppActionJson, ChatJson, FeatureJson, FolderJson, ScreenJson, SessionJson, WorkspaceJson};
 use mx_core::model::{TabKind, Tint};
-use mx_core::ports::{TermScreen, TermText};
+use mx_core::ports::{OutputTap, TermScreen, TermText};
 use mx_plugins::rpc::{
     CreatedSession, Dir, Edge, FloatContent, HostResult, PanePlace, ScreenCreate, StripEntry, OpenClaude, OpenShell, ReadTerminal, SendKeys, SendText, SidebarUpdate,
     SuggestionCreated, TabOwner, ViewOpen, ViewUpdate,
@@ -27,6 +27,7 @@ pub struct FakeHost {
     pub float_shown: bool,
     pub screens: Vec<ScreenJson>,
     pub actions: Vec<AppActionJson>,
+    pub output: Option<Arc<dyn OutputTap>>,
 }
 
 fn done<'a, T: Send + 'a>(v: Result<T, RpcError>) -> HostResult<'a, T> {
@@ -117,6 +118,10 @@ impl PluginHostApi for FakeHost {
         self.rec(format!("screen {tab_id:?}"));
         let lines = vec!["\x1b[0;31moi\x1b[0m".into(), String::new()];
         done(Ok(TermScreen { lines, cursor: (1, 0), cursor_visible: true, app_cursor: true, bracketed_paste: false, rows: 2, cols: 80 }))
+    }
+    fn terminal_output(&self, _: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, Arc<dyn OutputTap>> {
+        self.rec(format!("output {tab_id:?}"));
+        done(self.output.clone().ok_or_else(|| RpcError::invalid("a aba não é um terminal")))
     }
     fn write_terminal(&self, _: &PluginInfo, tab_id: Option<String>, data: String) -> HostResult<'_, ()> {
         self.rec(format!("write {tab_id:?} {data:?}"));

@@ -10,6 +10,7 @@ mod io;
 mod keys;
 mod links;
 mod mouse;
+mod output;
 mod paste;
 mod port;
 pub mod ptyd;

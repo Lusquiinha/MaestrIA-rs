@@ -1,7 +1,8 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use mx_core::model::{ClaudeStatus, TabKind, Tint};
-use mx_core::ports::{BoxFuture, TermScreen, TermText};
+use mx_core::ports::{BoxFuture, OutputTap, TermScreen, TermText};
 use mx_core::text::clip_utf16;
 use mx_plugins::PluginInfo;
 use mx_plugins::rpc::keys::bad_keys;
@@ -87,6 +88,15 @@ impl Store {
             return Err(RpcError::invalid("a aba não é um terminal"));
         }
         Ok(self.terms.get(&id).map(|term| term.read_text(req.scrollback)).unwrap_or_default())
+    }
+
+    pub(crate) fn plugin_terminal_output(&mut self, tab_id: Option<String>) -> Result<Arc<dyn OutputTap>, RpcError> {
+        let id = self.session_tab(tab_id)?;
+        let t = self.tab(&id).ok_or_else(|| RpcError::no_tab(&id))?;
+        if t.is_passive() {
+            return Err(RpcError::invalid("a aba não é um terminal"));
+        }
+        self.terms.get(&id).and_then(|term| term.output()).ok_or_else(|| RpcError::invalid("a aba não é um terminal"))
     }
 
     pub(crate) fn plugin_read_screen(&mut self, tab_id: Option<String>) -> Result<TermScreen, RpcError> {

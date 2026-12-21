@@ -7,6 +7,7 @@ mod error;
 pub mod keys;
 mod params;
 pub mod portrait;
+pub mod wait;
 pub mod wire;
 
 pub use api::*;

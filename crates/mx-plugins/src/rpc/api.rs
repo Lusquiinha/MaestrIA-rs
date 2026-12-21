@@ -1,7 +1,9 @@
 use chrono::NaiveDate;
 use mx_core::json::Obj;
 use mx_core::model::{TabKind, Tint};
-use mx_core::ports::{BoxFuture, TermKey, TermScreen, TermText};
+use std::sync::Arc;
+
+use mx_core::ports::{BoxFuture, OutputTap, TermKey, TermScreen, TermText};
 use serde_json::Value;
 
 use super::{BadgeUpdate, RfwUpdate, RpcError};
@@ -178,6 +180,7 @@ pub trait PluginHostApi: Send + Sync {
     fn send_text(&self, plugin: &PluginInfo, request: SendText) -> HostResult<'_, ()>;
     fn read_terminal(&self, plugin: &PluginInfo, request: ReadTerminal) -> HostResult<'_, TermText>;
     fn read_screen(&self, plugin: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, TermScreen>;
+    fn terminal_output(&self, plugin: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, Arc<dyn OutputTap>>;
     fn write_terminal(&self, plugin: &PluginInfo, tab_id: Option<String>, data: String) -> HostResult<'_, ()>;
     fn open_claude(&self, plugin: &PluginInfo, request: OpenClaude) -> HostResult<'_, String>;
     fn open_shell(&self, plugin: &PluginInfo, request: OpenShell) -> HostResult<'_, String>;

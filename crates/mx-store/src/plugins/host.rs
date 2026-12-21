@@ -7,7 +7,9 @@ use mx_plugins::rpc::{
 use mx_plugins::ui::dialogs::{FormAnswer, InputRequest, PickRequest};
 use mx_plugins::ui::form::PluginForm;
 use mx_core::model::Tint;
-use mx_core::ports::{TermScreen, TermText};
+use std::sync::Arc;
+
+use mx_core::ports::{OutputTap, TermScreen, TermText};
 use mx_plugins::{Permission, PluginInfo};
 use serde_json::Value;
 use tokio::sync::oneshot;
@@ -142,6 +144,10 @@ impl PluginHostApi for PluginHost {
 
     fn read_screen(&self, _: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, TermScreen> {
         self.run(move |s| s.plugin_read_screen(tab_id))
+    }
+
+    fn terminal_output(&self, _: &PluginInfo, tab_id: Option<String>) -> HostResult<'_, Arc<dyn OutputTap>> {
+        self.run(move |s| s.plugin_terminal_output(tab_id))
     }
 
     fn write_terminal(&self, _: &PluginInfo, tab_id: Option<String>, data: String) -> HostResult<'_, ()> {

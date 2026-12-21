@@ -8,5 +8,6 @@ pub mod paths;
 pub mod persist;
 pub mod proc;
 pub mod ports;
+pub mod shell_marks;
 pub mod text;
 pub mod version;

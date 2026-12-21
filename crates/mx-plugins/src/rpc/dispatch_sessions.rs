@@ -1,10 +1,12 @@
 use mx_core::json::Obj;
 use mx_core::model::{TabKind, Tint};
+use mx_core::shell_marks::MARK_COMMANDS;
 use serde_json::Value;
 
 use super::dispatch::{need, obj};
 use super::keys::parse_keys;
 use super::params::{is_true, opt_num, opt_text, text};
+use super::wait::{Until, WaitSpec, wait_for};
 use super::{OpenClaude, ReadTerminal, PluginHostApi, RpcError, SendKeys, SendText};
 use crate::permission::Permission;
 use crate::state::PluginInfo;
@@ -33,6 +35,8 @@ pub(super) async fn dispatch_sessions(
     Some(match method {
         "terminal.sendText" => send_text(api, p, params).await,
         "terminal.read" => read(api, p, params).await,
+        "terminal.wait" => wait(api, p, params).await,
+        "terminal.markCommands" => mark_commands(api, p, params).await,
         "terminal.screen" => screen(api, p, params).await,
         "terminal.write" => write(api, p, params).await,
         "terminal.sendKeys" => send_keys(api, p, params).await,
@@ -51,8 +55,33 @@ pub(super) async fn dispatch_sessions(
 async fn send_text(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {
     need(p, Permission::TerminalWrite)?;
     let request = SendText { text: text(params, "text")?, submit: is_true(params, "submit"), tab_id: opt_text(params, "tabId") };
+    typed(api, p, request).await
+}
+
+async fn mark_commands(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {
+    need(p, Permission::TerminalWrite)?;
+    let request = SendText { text: MARK_COMMANDS.into(), submit: true, tab_id: opt_text(params, "tabId") };
+    typed(api, p, request).await
+}
+
+async fn typed(api: &dyn PluginHostApi, p: &PluginInfo, request: SendText) -> Result<Value, RpcError> {
+    let since = match api.terminal_output(p, request.tab_id.clone()).await {
+        Ok(tap) => Value::from(tap.end()),
+        Err(_) => Value::Null,
+    };
     api.send_text(p, request).await?;
-    Ok(Value::Null)
+    Ok(obj(&[("since", since)]))
+}
+
+async fn wait(api: &dyn PluginHostApi, p: &PluginInfo, params: &Obj) -> Result<Value, RpcError> {
+    need(p, Permission::TerminalRead)?;
+    let until = Until::parse(&text(params, "until")?)?;
+    let mut spec = WaitSpec::new(until)
+        .timeout_secs(opt_num(params, "timeoutSec"))
+        .context_lines(opt_num(params, "context"));
+    spec.since = opt_num(params, "since").filter(|n| n.is_finite() && *n >= 0.0).map(|n| n as u64);
+    let tap = api.terminal_output(p, opt_text(params, "tabId")).await?;
+    Ok(wait_for(tap, spec).await)
 }
 
 const MAX_SCROLLBACK: usize = 10_000;

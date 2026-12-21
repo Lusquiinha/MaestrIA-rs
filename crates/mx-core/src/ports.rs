@@ -120,6 +120,31 @@ pub struct TermScreen {
     pub cols: u16,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShellMark {
+    PromptStart,
+    CommandStart,
+    OutputStart,
+    Finished(Option<i32>),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TermOutput {
+    pub text: String,
+    pub from: u64,
+    pub end: u64,
+    pub marks: Vec<(u64, ShellMark)>,
+    pub ever_marked: bool,
+    pub exited: Option<Option<i32>>,
+    pub version: u64,
+}
+
+pub trait OutputTap: Send + Sync {
+    fn end(&self) -> u64;
+    fn read(&self, from: u64) -> TermOutput;
+    fn changed(&self, version: u64) -> BoxFuture<'static, ()>;
+}
+
 pub trait Term: TermInput + Send {
     fn start_shell(&mut self, cwd: &str);
     fn start_command(&mut self, command: &str, cwd: &str, display: Option<&str>);
@@ -147,6 +172,9 @@ pub trait Term: TermInput + Send {
     }
     /// Bytes straight to the program, as if typed: no paste brackets, no Enter.
     fn write_raw(&mut self, _bytes: &[u8]) {}
+    fn output(&self) -> Option<std::sync::Arc<dyn OutputTap>> {
+        None
+    }
 }
 
 pub trait TermFactory: Send + Sync {

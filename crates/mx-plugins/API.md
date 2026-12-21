@@ -43,7 +43,7 @@ MaestrIA mínima, e um plugin que pede uma mais nova é recusado ao carregar e m
   (também `mx_core::ports::PluginBus`), `view_action(plugin, view, action, values)`,
   `invoke(&cmd, context)` / `invoke_with(&cmd, context, args: Option<Value>)` (`args` vai em `command.invoke`) `-> Result<Value, RpcError>`, `offer_suggestion(id, params)`,
   `tools() -> Vec<PluginTool>` (plugins ligados; nome repetido: vale o primeiro, o outro fica no log),
-  `call_tool(tab, cwd, name, args) -> Result<Value, RpcError>` (`tool.call`, `TOOL_TIMEOUT` = 120 s).
+  `call_tool(tab, cwd, name, args) -> Result<Value, RpcError>` (`tool.call`, `TOOL_TIMEOUT` = 120 s, mais o `timeoutSec` dos args até `MAX_WAIT`).
   Regras: só `onStartup`/enable/install/link sobem sozinhos; eventos nunca revivem um crash; comandos,
   `suggestion.start`, `wake` e `restart` revivem. Timeouts 10 s/30 s; shutdown 0,8 s + SIGTERM 0,8 s + SIGKILL.
   `view_closed(plugin, view)` = evento `view.closed` só pro dono, só se ele está rodando (também em
@@ -68,7 +68,9 @@ MaestrIA mínima, e um plugin que pede uma mais nova é recusado ao carregar e m
 - Com `layout` (`dispatch_layout`): screen_create/delete/configure, screen_set_folders (`screen.folders.set {id, folders: [root] | null}`), screens, screen_enter, move_to_screen, add_to_screen, remove_from_screen (`tab.addToScreen`/`tab.removeFromScreen {tabId, screen}`), layout_get/set (folhas = id de aba, splits `{axis, weights, children}`; `screen` ausente = atual, `null` = sessões; `layout.set` recusa aba que não está naquela tela),
   pane_focus/focus_toward/swap_toward/place/unplace/drop_at_edge/zoom/equalize/undo/pin, sidebar_show (idempotente)/toggle, strip_set/clear.
   Tipos: `Dir`, `Edge`, `PlaceHow`, `PanePlace`, `StripEntry`, `ScreenCreate`. Ids de tela: `None` = sessões, `"<plugin>"` = tela própria, `"<plugin>/<nome>"` = tela livre.
-- Com `terminal.read`: `read_terminal(ReadTerminal { tab_id, scrollback })` → `{text, cursor, rows, cols}` (scrollback 0..10000).
+- Com `terminal.read`: `read_terminal(ReadTerminal { tab_id, scrollback })` → `{text, cursor, rows, cols}` (scrollback 0..10000);
+  `terminal_output(tab_id)` → `Arc<dyn mx_core::ports::OutputTap>` (texto puro que a aba imprimiu, com offsets e marcas OSC 133),
+  usado por `terminal.wait` (`rpc::wait::{Until, WaitSpec, wait_for}`) e pelo `{since}` de `terminal.sendText`.
 - Com `app.control` (`dispatch_app`): `app.run` lista tudo mas recusa ações `ui` e `destructive` (e as que abrem sessão sem `sessions.create`, decidido no host); `tab.close {tabId, callerTabId?}` recusa a aba do próprio chamador, e claude/terminal alheio pede `sessions.close` (no host); `settings.*.get` recusa `key` que não seja texto; `ScreenCreate.scoped` é `Option<bool>` (ausente = não muda); `AppActionJson { id, label, key, ui, destructive, source }`.
 - Eventos novos (`PluginBus::emit`): `session.context`, `session.renamed` (`onSession`); `screen.changed`, `tab.screenChanged`, `tab.screensChanged`, `layout.changed`, `focus.changed` (só plugins já rodando com `layout`).
   `SessionJson` ganha `screen` (primária) e `screens` (todas). `CAPABILITIES` ganha `screens`, `layout`, `terminalRead`, `appControl`, `keybindings`, `strip`, `replicate` (todas `landed`).

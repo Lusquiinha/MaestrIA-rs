@@ -163,6 +163,7 @@ impl TerminalSession {
             size: Mutex::new(size),
             palette: Mutex::new(Arc::new(palette)),
             sticky: Arc::default(),
+            output: Arc::default(),
         });
         let config = term_config(scrollback, CursorShape::Block);
         let term = Arc::new(FairMutex::new(Term::new(config, &size, Proxy(port.clone()))));
@@ -283,6 +284,7 @@ impl TerminalSession {
         st.started = true;
         st.exited = false;
         st.exit_code = None;
+        self.shared.port.output.restarted();
         st.pid = ready.pid;
         st.remote = true;
         let owner: Weak<dyn LifeOwner> = Arc::downgrade(&self.shared) as Weak<dyn LifeOwner>;
@@ -346,6 +348,7 @@ impl TerminalSession {
             st.exited = false;
             st.exit_code = None;
         }
+        self.shared.port.output.restarted();
         if !cwd.is_empty() && !Path::new(cwd).is_dir() {
             self.feed(spawn::missing_cwd_line(cwd).as_bytes());
             self.finish_without_child(Some(-1));
@@ -729,6 +732,7 @@ impl LifeOwner for Shared {
         drop(st);
         self.exit_cv.notify_all();
         lock(&self.feeder).feed(&self.term, &self.port, spawn::exit_line(code).as_bytes());
+        self.port.output.exited(code);
         self.port.emit(TermEvent::Exited(code));
         let hook = lock(&self.on_exit).clone();
         if let Some(hook) = hook {
@@ -740,6 +744,7 @@ impl LifeOwner for Shared {
 
 impl Drop for Shared {
     fn drop(&mut self) {
+        self.port.output.exited(None);
         if self.kept.load(Ordering::Acquire) {
             return;
         }

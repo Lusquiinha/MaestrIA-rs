@@ -6,6 +6,7 @@ use std::sync::Arc;
 use common::host::FakeHost;
 use common::obj;
 use mx_core::model::{ClaudeStatus, FeatureOrHotfixKind, TabKind};
+use mx_core::ports::{BoxFuture, OutputTap, ShellMark, TermOutput};
 use mx_plugins::host_json::{FeatureJson, SessionActivity, SessionJson, WorkspaceJson};
 use mx_plugins::{HostDispatcher, PluginInfo, PluginManifest, PluginState, RpcError};
 use serde_json::{Value, json};
@@ -313,8 +314,66 @@ async fn markdown_and_editor_and_send_text_pass_their_params() {
     assert_eq!(h.calls(), ["markdown Plugin P|# oi"]);
     let (_, h) = call(FakeHost::default(), &p, "editor.open", json!({"path": "/a", "line": 12.0})).await;
     assert_eq!(h.calls(), ["editor /a Some(12)"]);
-    let (_, h) = call(FakeHost::default(), &p, "terminal.sendText", json!({"text": "ls", "submit": true})).await;
-    assert_eq!(h.calls(), [r#"send SendText { text: "ls", submit: true, tab_id: None }"#]);
+    let (out, h) = call(FakeHost::default(), &p, "terminal.sendText", json!({"text": "ls", "submit": true})).await;
+    assert_eq!(out.unwrap(), json!({"since": null}));
+    assert_eq!(h.calls(), ["output None", r#"send SendText { text: "ls", submit: true, tab_id: None }"#]);
+}
+
+struct Printed(TermOutput);
+
+impl OutputTap for Printed {
+    fn end(&self) -> u64 {
+        self.0.end
+    }
+    fn read(&self, _: u64) -> TermOutput {
+        self.0.clone()
+    }
+    fn changed(&self, _: u64) -> BoxFuture<'static, ()> {
+        Box::pin(std::future::pending())
+    }
+}
+
+fn printed() -> FakeHost {
+    let out = TermOutput {
+        text: "$ ls\na\n$ ".into(),
+        end: 9,
+        marks: vec![(5, ShellMark::OutputStart), (7, ShellMark::Finished(Some(0)))],
+        ever_marked: true,
+        ..TermOutput::default()
+    };
+    FakeHost { output: Some(Arc::new(Printed(out))), ..FakeHost::default() }
+}
+
+#[tokio::test]
+async fn send_text_tells_where_the_output_stood_before_typing() {
+    let p = info(json!({"id": "p", "version": "1", "permissions": ["terminal.write"]}));
+    let (out, _) = call(printed(), &p, "terminal.sendText", json!({"text": "ls", "submit": true})).await;
+    assert_eq!(out.unwrap(), json!({"since": 9}));
+}
+
+#[tokio::test]
+async fn mark_commands_types_the_shell_mark_setup_into_the_tab() {
+    let p = info(json!({"id": "p", "version": "1", "permissions": ["terminal.write"]}));
+    let (out, h) = call(printed(), &p, "terminal.markCommands", json!({"tabId": "t"})).await;
+    assert_eq!(out.unwrap(), json!({"since": 9}));
+    assert!(h.calls()[1].contains("133;D") && h.calls()[1].contains("submit: true"));
+    let mute = info(json!({"id": "p", "version": "1", "permissions": ["terminal.read"]}));
+    assert!(call(printed(), &mute, "terminal.markCommands", json!({})).await.0.is_err());
+}
+
+#[tokio::test]
+async fn terminal_wait_reads_output_from_since_and_needs_terminal_read() {
+    let p = info(json!({"id": "p", "version": "1", "permissions": ["terminal.read"]}));
+    let (out, h) = call(printed(), &p, "terminal.wait", json!({"tabId": "t", "until": "command-finished", "since": 0})).await;
+    let out = out.unwrap();
+    assert_eq!((out["status"].as_str(), out["exitCode"].as_i64(), out["output"].as_str()), (Some("finished"), Some(0), Some("a\n")));
+    assert_eq!(h.calls(), [r#"output Some("t")"#]);
+    let (out, _) = call(printed(), &p, "terminal.wait", json!({"until": "^a$", "since": 0})).await;
+    assert_eq!(out.unwrap()["match"], "a");
+    let e = run(&p, "terminal.wait", json!({"until": "("})).await.unwrap_err();
+    assert!(e.message.starts_with("\"until\" não é uma regex válida"));
+    let blind = info(json!({"id": "p", "version": "1", "permissions": ["terminal.write"]}));
+    assert!(call(printed(), &blind, "terminal.wait", json!({"until": "x"})).await.0.is_err());
 }
 
 #[tokio::test]

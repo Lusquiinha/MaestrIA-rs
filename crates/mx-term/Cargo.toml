@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 alacritty_terminal.workspace = true
 async-channel.workspace = true
+tokio.workspace = true
 mx-core.workspace = true
 mx-sys.workspace = true
 mx-theme.workspace = true

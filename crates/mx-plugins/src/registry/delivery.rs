@@ -9,6 +9,7 @@ use super::lifecycle::{REQUEST_TIMEOUT, TOOL_TIMEOUT};
 use crate::manifest::{PluginCommand, PluginTool};
 use crate::permission::Permission;
 use crate::rpc::RpcError;
+use crate::rpc::wait::MAX_WAIT;
 
 fn text_of(v: Option<&Value>) -> String {
     match v {
@@ -229,14 +230,23 @@ impl Plugins {
         params.insert("args".into(), args);
         params.insert("tabId".into(), Value::from(tab_id));
         params.insert("cwd".into(), cwd.map_or(Value::Null, Value::from));
+        let timeout = tool_timeout(params.get("args"));
         let log = format!("ferramenta {name}");
-        let out = self.request_revived_within(&id, log, "tool.call", Value::Object(params), TOOL_TIMEOUT).await;
+        let out = self.request_revived_within(&id, log, "tool.call", Value::Object(params), timeout).await;
         if let Err(e) = &out {
             self.note(&id, &format!("ferramenta {name} falhou: {}", e.message));
         }
         out
     }
 
+}
+
+fn tool_timeout(args: Option<&Value>) -> Duration {
+    let asked = args.and_then(|a| a.get("timeoutSec")).and_then(Value::as_f64).filter(|s| s.is_finite() && *s > 0.0);
+    match asked {
+        Some(secs) => TOOL_TIMEOUT.max(Duration::from_secs_f64(secs).min(MAX_WAIT) + TOOL_TIMEOUT),
+        None => TOOL_TIMEOUT,
+    }
 }
 
 fn event_params(kind: &str, data: &Obj) -> Value {
@@ -260,5 +270,20 @@ impl PluginBus for Plugins {
 
     fn view_closed(&self, plugin_id: &str, view_id: &str) {
         Plugins::view_closed(self, plugin_id, view_id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_tool_that_waits_gets_its_wait_on_top_of_the_usual_timeout() {
+        assert_eq!(tool_timeout(Some(&json!({}))), TOOL_TIMEOUT);
+        assert_eq!(tool_timeout(Some(&json!({"timeoutSec": 600}))), Duration::from_secs(720));
+        assert_eq!(tool_timeout(Some(&json!({"timeoutSec": 1e9}))), MAX_WAIT + TOOL_TIMEOUT);
+        assert_eq!(tool_timeout(Some(&json!({"timeoutSec": "x"}))), TOOL_TIMEOUT);
     }
 }
