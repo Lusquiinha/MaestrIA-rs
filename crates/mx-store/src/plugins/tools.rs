@@ -39,6 +39,10 @@ impl PluginTools for StoreTools {
         self.plugins.tools().into_iter().filter(|t| t.ask).map(|t| t.name).collect()
     }
 
+    fn instructions(&self) -> Vec<String> {
+        self.plugins.instructions()
+    }
+
     fn call(&self, tab_id: String, name: String, args: Value) -> BoxFuture<'_, Option<Value>> {
         Box::pin(async move {
             if !self.plugins.tools().iter().any(|t| t.name == name) {

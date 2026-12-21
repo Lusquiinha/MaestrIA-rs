@@ -190,6 +190,15 @@ impl Plugins {
         self.request_revived(id, log, "suggestion.start", params).await.map(|_| ())
     }
 
+    pub fn instructions(&self) -> Vec<String> {
+        let reg = self.reg();
+        reg.all
+            .iter()
+            .filter(|e| e.active())
+            .filter_map(|e| e.manifest.as_ref().and_then(|m| m.instructions.clone()))
+            .collect()
+    }
+
     pub fn tools(&self) -> Vec<PluginTool> {
         let mut out: Vec<(String, PluginTool)> = Vec::new();
         let mut shadowed: Vec<(String, String)> = Vec::new();

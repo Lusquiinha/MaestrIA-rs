@@ -697,3 +697,16 @@ fn a_rejected_key_keeps_the_ids_of_the_later_bindings() {
     );
     assert_eq!(m.warnings.len(), 2);
 }
+
+#[test]
+fn manifest_reads_instructions() {
+    let with = |v: Value| parse(base(json!({"contributes": {"instructions": v}})));
+    assert_eq!(with(json!("  use shells \n")).unwrap().instructions.as_deref(), Some("use shells"));
+    assert_eq!(parse(base(json!({}))).unwrap().instructions, None);
+    assert_eq!(with(json!("a".repeat(1500))).unwrap().instructions.map(|t| t.len()), Some(1500));
+    assert_eq!(
+        with(json!("a".repeat(1501))).unwrap_err(),
+        "\"contributes.instructions\" passa de 1500 caracteres"
+    );
+    assert_eq!(with(json!(7)).unwrap_err(), "\"contributes.instructions\" é um texto");
+}

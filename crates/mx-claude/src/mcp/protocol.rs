@@ -83,7 +83,7 @@ async fn one(
                     .unwrap_or(PROTOCOL_VERSION),
                 "capabilities": {"tools": {"listChanged": false}},
                 "serverInfo": {"name": SERVER_NAME, "version": "1.0.0"},
-                "instructions": INSTRUCTIONS,
+                "instructions": instructions(tools),
             }),
         ),
         "ping" => result(id, json!({})),
@@ -91,6 +91,15 @@ async fn one(
         "tools/call" => call(id, params, tab_id, sink, tools).await,
         other => error(id, -32601, &format!("method not found: {other}")),
     })
+}
+
+fn instructions(tools: &dyn PluginTools) -> String {
+    let mut text = INSTRUCTIONS.to_owned();
+    for extra in tools.instructions() {
+        text.push_str("\n\n");
+        text.push_str(&extra);
+    }
+    text
 }
 
 fn all_tools(plugins: &dyn PluginTools) -> Value {

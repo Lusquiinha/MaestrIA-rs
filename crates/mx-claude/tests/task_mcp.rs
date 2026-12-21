@@ -408,3 +408,30 @@ async fn a_tool_that_asks_is_not_pre_allowed() {
         json!(["mcp__maestria__suggest_task", "mcp__maestria__dismiss_task", "mcp__maestria__design_open"])
     );
 }
+
+struct Instructed(Vec<String>);
+
+impl PluginTools for Instructed {
+    fn list(&self) -> Vec<Value> {
+        Vec::new()
+    }
+
+    fn instructions(&self) -> Vec<String> {
+        self.0.clone()
+    }
+
+    fn call(&self, _: String, _: String, _: Value) -> BoxFuture<'_, Option<Value>> {
+        Box::pin(async { None })
+    }
+}
+
+#[tokio::test]
+async fn initialize_appends_plugin_instructions() {
+    let body = json!({"jsonrpc": "2.0", "id": 0, "method": "initialize"});
+    let r = mcp::handle_with(&body, "tab1", &NoSink, &Instructed(vec!["use shells".into()])).await.unwrap();
+    let text = r["result"]["instructions"].as_str().unwrap();
+    assert!(text.starts_with(mcp::INSTRUCTIONS));
+    assert!(text.ends_with("\n\nuse shells"));
+    let r = mcp::handle_with(&body, "tab1", &NoSink, &Instructed(Vec::new())).await.unwrap();
+    assert_eq!(r["result"]["instructions"], mcp::INSTRUCTIONS);
+}

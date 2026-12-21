@@ -59,6 +59,7 @@ pub struct PluginManifest {
     pub suggestions: Option<String>,
     pub tools: Vec<PluginTool>,
     pub keybindings: Vec<PluginKeybinding>,
+    pub instructions: Option<String>,
 }
 
 static PLUGIN_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9._-]*$").unwrap());
@@ -183,6 +184,7 @@ impl PluginManifest {
             suggestions: c.suggestions,
             tools: c.tools,
             keybindings: c.keybindings,
+            instructions: c.instructions,
             id,
         })
     }

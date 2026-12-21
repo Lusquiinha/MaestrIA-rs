@@ -12,9 +12,10 @@ pub(super) struct Contributes {
     pub suggestions: Option<String>,
     pub tools: Vec<PluginTool>,
     pub keybindings: Vec<PluginKeybinding>,
+    pub instructions: Option<String>,
 }
 
-const KNOWN: [&str; 8] = ["commands", "themes", "settings", "sidebar", "screen", "suggestions", "tools", "keybindings"];
+const KNOWN: [&str; 9] = ["commands", "themes", "settings", "sidebar", "screen", "suggestions", "tools", "keybindings", "instructions"];
 
 fn err(message: impl Into<String>) -> ManifestError {
     ManifestError::new(message)
@@ -99,10 +100,22 @@ pub(super) fn parse(
     let tools = super::tools::parse(c.get("tools"), plugin_id, has_main)?;
     let keybindings = super::keybindings::parse(c.get("keybindings"), c.get("commands"), plugin_id, commands, linux, warnings)?;
 
+    let instructions = match c.get("instructions") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(t)) => {
+            let t = t.trim();
+            if t.chars().count() > 1500 {
+                return Err(err("\"contributes.instructions\" passa de 1500 caracteres"));
+            }
+            (!t.is_empty()).then(|| t.to_owned())
+        }
+        Some(_) => return Err(err("\"contributes.instructions\" é um texto")),
+    };
+
     for k in c.keys() {
         if !KNOWN.contains(&k.as_str()) {
             warnings.push(format!("\"contributes.{k}\" não existe nesta versão — ignorado"));
         }
     }
-    Ok(Contributes { themes, settings, sidebar, screen, screen_home, suggestions, tools, keybindings })
+    Ok(Contributes { themes, settings, sidebar, screen, screen_home, suggestions, tools, keybindings, instructions })
 }

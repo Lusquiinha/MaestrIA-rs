@@ -7,6 +7,9 @@ pub trait PluginTools: Send + Sync {
     fn asking(&self) -> Vec<String> {
         Vec::new()
     }
+    fn instructions(&self) -> Vec<String> {
+        Vec::new()
+    }
     fn call(&self, tab_id: String, name: String, args: Value) -> BoxFuture<'_, Option<Value>>;
 }
 
