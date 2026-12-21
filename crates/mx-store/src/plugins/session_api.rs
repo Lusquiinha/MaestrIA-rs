@@ -212,8 +212,8 @@ impl Store {
         if (status != ClaudeStatus::Ready && !status.at_rest()) || t.hooks.busy_forks() {
             return Err(RpcError::invalid(format!("\"{title}\" está trabalhando: hiberne quando ele parar")));
         }
-        if let Some(shell) = self.waited_shell(&id) {
-            return Err(RpcError::invalid(format!("\"{title}\" está esperando a shell \"{shell}\"")));
+        if let Some(msg) = self.hibernate_refusal(&id) {
+            return Err(RpcError::invalid(msg));
         }
         self.hibernate(&id);
         Ok(true)

@@ -251,3 +251,12 @@ async fn busy_shells_names_waited_and_running_shells() {
     assert_eq!(rig.s.busy_shells("c1"), ["sh"]);
     assert_eq!(rig.s.waited_shell("c1").as_deref(), Some("sh"));
 }
+
+#[tokio::test]
+async fn hibernate_itself_skips_a_session_with_a_waited_shell() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    watch(&mut rig).await;
+    rig.s.hibernate("c1");
+    assert!(!rig.t("c1").hibernated);
+}

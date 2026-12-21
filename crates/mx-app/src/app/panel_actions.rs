@@ -35,7 +35,10 @@ pub fn run(id: &str, action: A, window: &mut Window, cx: &mut App) {
     match action {
         A::Relaunch => ui::act(cx, |s| s.relaunch(&id)),
         A::Wake => ui::act(cx, |s| s.wake(&id)),
-        A::Hibernate => ui::act(cx, |s| s.hibernate(&id)),
+        A::Hibernate => ui::act(cx, |s| match s.hibernate_refusal(&id) {
+            Some(msg) => s.show_banner_with(&msg, false),
+            None => s.hibernate(&id),
+        }),
         A::Rename => {
             let title = ui::store(cx).title_of(&id);
             dialogs::prompt("Renomear painel", "Título", &title, move |text, cx| ui::act(cx, |s| s.rename_tab(&id, &text)), window, cx);

@@ -17,6 +17,12 @@ impl Store {
             .map(|t| self.title(t))
     }
 
+    pub fn hibernate_refusal(&self, id: &str) -> Option<String> {
+        let shell = self.waited_shell(id)?;
+        let title = self.title_of(id);
+        Some(format!("\"{title}\" está esperando a shell \"{shell}\""))
+    }
+
     pub fn busy_shells(&self, claude: &str) -> Vec<String> {
         self.shells_of(claude)
             .into_iter()

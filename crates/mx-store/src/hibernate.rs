@@ -37,6 +37,9 @@ impl Store {
     }
 
     pub fn hibernate(&mut self, id: &str) {
+        if self.hibernate_refusal(id).is_some() {
+            return;
+        }
         let Some(t) = self.tab_mut(id) else { return };
         if !t.can_hibernate() {
             return;
@@ -147,7 +150,6 @@ impl Store {
                 now - since >= limit
             })
             .filter(|t| !self.terms.get(&t.id).is_some_and(|term| term.runs_bash_tool()))
-            .filter(|t| self.waited_shell(&t.id).is_none())
             .map(|t| t.id.clone())
             .collect();
         for id in due {
