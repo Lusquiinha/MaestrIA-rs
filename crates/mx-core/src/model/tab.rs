@@ -119,6 +119,7 @@ pub struct Tab {
     pub owner: Option<String>,
     pub owner_tag: Option<String>,
     pub embedded: bool,
+    pub shell_of: Option<String>,
     pub launcher_id: Option<String>,
     pub feature_or_hotfix_id: Option<String>,
     pub born_of: Option<String>,
@@ -167,6 +168,7 @@ impl Tab {
             owner: None,
             owner_tag: None,
             embedded: false,
+            shell_of: None,
             launcher_id: None,
             feature_or_hotfix_id: None,
             born_of: None,
@@ -192,6 +194,10 @@ impl Tab {
 
     pub fn pinned_on(&self, screen: Option<&str>) -> bool {
         self.memberships.iter().any(|m| m.pinned && m.screen.as_deref() == screen)
+    }
+
+    pub fn is_hidden_shell(&self) -> bool {
+        self.shell_of.is_some() && self.embedded
     }
 
     pub fn is_reader(&self) -> bool {
@@ -353,6 +359,9 @@ impl Tab {
         }
         if let Some(label) = &self.custom_label {
             m.insert("label".into(), json!(label));
+        }
+        if let Some(claude) = &self.shell_of {
+            m.insert("shellOf".into(), json!(claude));
         }
         if let Some(t) = self.tint {
             m.insert("tint".into(), json!(t.name()));

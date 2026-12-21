@@ -124,8 +124,39 @@ impl Store {
             }
             restored.push(id);
         }
+        self.relink_hidden_shells(layout, &mut restored);
         self.restoring = false;
         restored
+    }
+
+    fn relink_hidden_shells(&mut self, layout: &Layout, restored: &mut [Option<String>]) {
+        let now = self.now();
+        let entries: Vec<PaneEntry> = layout.panes.iter().map(|p| PaneEntry::parse(p, now)).collect();
+        let mut hidden = Vec::new();
+        for (i, e) in entries.iter().enumerate() {
+            if let Some(owner) = &e.shell_of
+                && let Some(shell) = restored[i].take()
+            {
+                hidden.push((shell, owner.clone()));
+            }
+        }
+        for (shell, old_owner) in hidden {
+            let owner = entries
+                .iter()
+                .zip(restored.iter())
+                .find(|(e, _)| e.tab_id.as_deref() == Some(old_owner.as_str()) && e.shell_of.is_none())
+                .and_then(|(_, id)| id.clone());
+            match owner {
+                Some(owner) => {
+                    if let Some(tab) = self.tab_mut(&shell) {
+                        tab.shell_of = Some(owner);
+                    }
+                }
+                None => {
+                    self.close_tab(&shell);
+                }
+            }
+        }
     }
 
     fn restore_sessions_tree(&mut self, layout: &Layout, restored: &[Option<String>]) {
@@ -182,6 +213,9 @@ impl Store {
             .clone()
             .filter(|id| self.feature_by_id(id).is_some());
         self.adopting = self.adoptable(e);
+        if e.kind == PaneKind::Shell && e.shell_of.is_some() && self.adopting.is_none() {
+            return None;
+        }
         let id = match e.kind {
             PaneKind::Browser => return None,
             PaneKind::Reader => {
@@ -213,7 +247,13 @@ impl Store {
                     .launcher
                     .clone()
                     .filter(|l| self.launcher_by_id(l).is_some());
-                self.open_shell(&folder, Some(&cwd), None, feature.as_deref(), launcher.as_deref())
+                let hidden = e.shell_of.is_some();
+                let id = self.open_shell_with(&folder, Some(&cwd), None, feature.as_deref(), launcher.as_deref(), !hidden);
+                if hidden && let Some(tab) = self.tab_mut(&id) {
+                    tab.embedded = true;
+                    tab.shell_of = e.shell_of.clone();
+                }
+                id
             }
         };
         self.adopting = None;

@@ -8,6 +8,7 @@ mod flows;
 mod git_ops;
 mod groups;
 mod hibernate;
+mod hidden_shells;
 mod history_ops;
 mod ingest;
 mod launchers;

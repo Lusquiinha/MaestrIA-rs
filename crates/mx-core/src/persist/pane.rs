@@ -51,6 +51,7 @@ pub struct PaneEntry {
     pub hotkey: Option<String>,
     pub memberships: Vec<Membership>,
     pub tab_id: Option<String>,
+    pub shell_of: Option<String>,
     pub restored: Option<Restored>,
 }
 
@@ -101,6 +102,7 @@ impl PaneEntry {
             hotkey: owned("hotkey"),
             memberships: Membership::list_in(pane),
             tab_id: owned("tabId"),
+            shell_of: owned("shellOf"),
             restored: Restored::from_json(pane.get("restored")),
         }
     }
@@ -152,4 +154,20 @@ pub fn restore_tree(layout: &Layout, restored: &[Option<String>]) -> Option<Rest
     };
     let focused = at(layout.focused).or(first);
     Some(RestoredLayout { tree, focused })
+}
+
+#[cfg(test)]
+mod shell_of_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn parse(v: Value) -> PaneEntry {
+        PaneEntry::parse(v.as_object().unwrap(), crate::text::Time::from(chrono::Local::now()))
+    }
+
+    #[test]
+    fn pane_entry_reads_shell_of() {
+        assert_eq!(parse(json!({"kind": "shell", "shellOf": "c1"})).shell_of.as_deref(), Some("c1"));
+        assert_eq!(parse(json!({"kind": "shell"})).shell_of, None);
+    }
 }

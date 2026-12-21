@@ -37,6 +37,7 @@ pub struct SessionJson {
     pub owner: Option<String>,
     pub owner_tag: Option<String>,
     pub embedded: bool,
+    pub shell_of: Option<String>,
     pub screen: Option<String>,
     pub screens: Vec<Option<String>>,
     pub restored: Option<Restored>,
@@ -102,6 +103,9 @@ impl SessionJson {
         m.insert("context".into(), context_json(self.context.as_ref()));
         m.insert("owner".into(), opt(&self.owner));
         m.insert("embedded".into(), Value::from(self.embedded));
+        if let Some(claude) = &self.shell_of {
+            m.insert("shellOf".into(), Value::from(claude.clone()));
+        }
         m.insert("screen".into(), opt(&self.screen));
         m.insert("screens".into(), self.screens.iter().map(opt).collect());
         m.insert("restored".into(), self.restored.as_ref().map_or(Value::Null, Restored::to_json));

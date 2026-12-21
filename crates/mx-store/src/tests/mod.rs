@@ -5,6 +5,7 @@ mod features;
 mod flows;
 mod groups;
 mod hibernate;
+mod hidden_shells;
 mod history;
 mod layout;
 mod adopt;

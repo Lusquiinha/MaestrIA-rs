@@ -238,6 +238,7 @@ fn session(id: &str, owner: Option<&str>, tag: Option<&str>) -> SessionJson {
         owner: owner.map(str::to_owned),
         owner_tag: tag.map(str::to_owned),
         embedded: false,
+        shell_of: None,
         screen: Some("desk/2".into()),
         screens: vec![Some("desk/2".into()), None],
         restored: None,

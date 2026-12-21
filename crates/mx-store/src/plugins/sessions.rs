@@ -89,6 +89,7 @@ impl Store {
             owner: t.owner.clone(),
             owner_tag: t.owner_tag.clone(),
             embedded: t.embedded,
+            shell_of: t.shell_of.clone(),
             screen: self.screen_of(t),
             screens: self.screens_of(t),
             restored: t.restored.clone(),
