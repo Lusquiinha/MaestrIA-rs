@@ -55,6 +55,7 @@ pub enum MenuAction {
     PluginCommand(String),
     Hibernate,
     Close,
+    PeekShell(String),
     Copy,
     Paste,
     FilterFolder(String),

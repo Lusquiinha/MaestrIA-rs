@@ -32,6 +32,7 @@ pub enum UiRequest {
     NewTask { folder: String },
     FocusSearch,
     FindInPane { tab_id: Option<String> },
+    CloseSession { tab_id: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -125,7 +126,12 @@ pub fn run_action(store: &mut Store, a: Action) -> Option<UiRequest> {
             None => store.show_banner(NOTHING_TO_PIN),
             Some(id) => store.toggle_pin(&id),
         },
-        Action::Close => store.close_focused(),
+        Action::Close => match focused.filter(|id| !store.shared_here(id)) {
+            Some(id) if crate::app::confirms::close_session_needs_asking(store, &id).is_some() => {
+                return Some(UiRequest::CloseSession { tab_id: id });
+            }
+            _ => store.close_focused(),
+        },
         Action::CloseSettled => {
             let root = store.focused_folder().root.clone();
             store.close_settled(&root);

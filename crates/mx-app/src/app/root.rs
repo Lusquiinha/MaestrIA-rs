@@ -204,6 +204,7 @@ impl Root {
                 crate::keymap::find::open(&self.host, &views, tab_id.as_deref(), window, cx);
             }
             UiRequest::NewTask { folder } => dialogs::new_task(&folder, None, window, cx),
+            UiRequest::CloseSession { tab_id } => crate::app::confirms::close_session(&tab_id, cx),
             UiRequest::Rename { tab_id, title } => dialogs::prompt(
                 "Renomear painel",
                 "Título",

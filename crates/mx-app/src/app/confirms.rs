@@ -2,7 +2,8 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use gpui::{App, AppContext, Global, Window};
-use mx_core::model::ClaudeStatus;
+use mx_core::model::{ClaudeStatus, TabKind};
+use mx_store::Store;
 use mx_sys::git::Git;
 
 use crate::app::ui;
@@ -98,6 +99,29 @@ pub fn clear_groups(cx: &mut App) {
     }
 }
 
+pub fn close_session_needs_asking(store: &Store, id: &str) -> Option<Confirm> {
+    let t = store.tab(id).filter(|t| t.kind == TabKind::Claude)?;
+    let busy = store.busy_shells(id);
+    (!busy.is_empty()).then(|| confirm::close_session(&store.title(t), &busy))
+}
+
+pub fn close_session(id: &str, cx: &mut App) {
+    match close_session_needs_asking(ui::store(cx), id) {
+        Some(c) => {
+            let id = id.to_owned();
+            ask(c, cx, move |_, _, cx| drop(ui::act(cx, |s| s.close_tab(&id))));
+        }
+        None => drop(ui::act(cx, |s| s.close_tab(id))),
+    }
+}
+
+pub fn close_pane(id: &str, cx: &mut App) {
+    if ui::store(cx).shared_here(id) {
+        return ui::act(cx, |s| s.close_pane(id));
+    }
+    close_session(id, cx);
+}
+
 pub fn completed_banner(name: &str, closed: usize) -> String {
     match closed {
         0 => format!("\"{name}\" concluído 🎉"),
@@ -137,6 +161,19 @@ mod tests {
             end_probe("/wt", cx);
             assert!(start_probe("/wt", cx));
         });
+    }
+
+    #[test]
+    fn closing_a_session_with_a_busy_shell_asks_first() {
+        let mut r = crate::test_store::rig();
+        let c1 = r.claude("c1");
+        let sh = r.hidden_shell(&c1, "build");
+        assert_eq!(close_session_needs_asking(&r.s, &c1), None);
+        r.terms.edit(&sh, |l| l.running = true);
+        let c = close_session_needs_asking(&r.s, &c1).expect("asks");
+        assert_eq!(c.title, "Encerrar \"c1\"?");
+        assert_eq!(c.facts[0].2, "As shells dela fecham junto, e estas ainda estão em uso: build.");
+        assert_eq!(close_session_needs_asking(&r.s, &sh), None);
     }
 
     #[test]

@@ -130,6 +130,22 @@ pub fn complete_feature(name: &str, kind: FeatureOrHotfixKind, tabs: usize, busy
     }
 }
 
+pub fn close_session(title: &str, busy: &[String]) -> Confirm {
+    Confirm {
+        title: format!("Encerrar \"{title}\"?"),
+        width: 460.,
+        path: None,
+        facts: vec![(
+            icon::WARNING_AMBER_ROUNDED,
+            Tone::Yellow,
+            format!("As shells dela fecham junto, e estas ainda estão em uso: {}.", busy.join(", ")),
+        )],
+        check: None,
+        primary: "Encerrar".into(),
+        kind: ButtonKind::Danger,
+    }
+}
+
 pub struct ConfirmDialog {
     confirm: Confirm,
     checked: bool,

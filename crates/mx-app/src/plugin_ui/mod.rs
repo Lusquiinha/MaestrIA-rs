@@ -17,6 +17,7 @@ mod widgets;
 use gpui::{AnyView, App, Entity, Global, WeakEntity, Window};
 
 pub use layer::PluginLayer;
+pub(crate) use modal::{BACKDROP, card_size, end_rect, icon_button};
 
 struct LayerHandle(WeakEntity<PluginLayer>, Entity<sidebar::PluginSidebar>);
 

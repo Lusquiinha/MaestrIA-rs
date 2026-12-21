@@ -22,6 +22,7 @@ pub struct PluginLayer {
     pub(super) modal: Option<(String, Surface)>,
     pub(super) floats: HashMap<String, Surface>,
     pub(super) grab: Option<floats::Grab>,
+    peek: crate::panes::peek::Peek,
     dialog: Option<(u64, AnyView)>,
     local: Option<AnyView>,
     local_focus: FocusHandle,
@@ -48,6 +49,7 @@ impl PluginLayer {
             modal: None,
             floats: HashMap::new(),
             grab: None,
+            peek: crate::panes::peek::Peek::default(),
             dialog: None,
             local: None,
             local_focus: cx.focus_handle(),
@@ -162,6 +164,9 @@ impl Render for PluginLayer {
         let mut layers: Vec<AnyElement> = floats::render(self, window, cx);
         if let Some(m) = modal::render(self, window, cx) {
             layers.push(m);
+        }
+        if let Some(p) = self.peek.render(&self.host, &self.terms, window, cx) {
+            layers.push(full(window, p).with_priority(2).into_any_element());
         }
         let surfaces = self.floats.values().chain(self.modal.as_ref().map(|(_, s)| s));
         let menus: Vec<AnyElement> = surfaces.filter_map(|s| s.menu_overlay(cx)).collect();

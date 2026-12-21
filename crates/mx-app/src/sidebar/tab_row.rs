@@ -194,13 +194,11 @@ impl TabRow {
                 mx.fg_dim,
                 close_tip,
                 move |_, cx| {
-                    update_store(&close_host, cx, |s| {
-                        if in_tray {
-                            s.set_in_active_tray(&close_id, false);
-                        } else {
-                            s.close_tab(&close_id);
-                        }
-                    })
+                    if in_tray {
+                        update_store(&close_host, cx, |s| s.set_in_active_tray(&close_id, false));
+                    } else {
+                        crate::app::confirms::close_session(&close_id, cx);
+                    }
                 },
             ));
         let host_click = host.clone();

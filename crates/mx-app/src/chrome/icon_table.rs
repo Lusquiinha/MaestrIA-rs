@@ -59,6 +59,7 @@ pub const CHECK_BOX_OUTLINE_BLANK: Icon = Icon('\u{e158}');
 pub const CHECK_BOX_OUTLINE_BLANK_ROUNDED: Icon = Icon('\u{f632}');
 pub const UNFOLD_MORE: Icon = Icon('\u{e68e}');
 pub const INFO_OUTLINE: Icon = Icon('\u{e33d}');
+pub const NOTIFICATIONS: Icon = Icon('\u{f237}');
 pub const NOTIFICATIONS_OFF_OUTLINED: Icon = Icon('\u{f236}');
 pub const NOTIFICATIONS_OFF_ROUNDED: Icon = Icon('\u{f0028}');
 pub const DONE_ALL_ROUNDED: Icon = Icon('\u{f6d2}');

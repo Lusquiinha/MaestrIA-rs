@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui::{AnyElement, Context, Div, FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px};
-use mx_core::persist::{EqualizeShape, PaneOpen};
+use mx_core::persist::{EqualizeShape, HiddenShellPeek, PaneOpen};
 
 use super::dialog::{SettingsDialog, heading};
 use super::model::{SettingsAction, hibernate_label, hibernate_less, hibernate_more, open_panels, remove_launcher_tip, MAX_HIBERNATE, MIN_HIBERNATE};
@@ -169,6 +169,32 @@ fn equalize_shape_section(d: &SettingsDialog, cx: &mut Context<SettingsDialog>) 
         .into_any_element()
 }
 
+pub fn hidden_shell_peek_label(mode: HiddenShellPeek) -> &'static str {
+    match mode {
+        HiddenShellPeek::Float => "por cima",
+        HiddenShellPeek::Beside => "ao lado",
+    }
+}
+
+fn hidden_shell_peek_section(d: &SettingsDialog, cx: &mut Context<SettingsDialog>) -> AnyElement {
+    let t = theme(cx);
+    let current = d.data.hidden_shell_peek;
+    let options = HiddenShellPeek::ALL.into_iter().map(|mode| {
+        let on = mode == current;
+        let send = d.send(SettingsAction::SetHiddenShellPeek(mode));
+        div().id(SharedString::from(format!("hidden-shell-peek-{}", mode.key()))).debug_selector(move || format!("hidden-shell-peek:{}", mode.key()))
+            .px(px(12.)).py(px(6.)).rounded(px(6.)).cursor_pointer()
+            .border_1().border_color(hsla(if on { t.accent } else { t.border })).hover(|s| s.bg(hsla(t.bg_hover)))
+            .text_size(px(12.)).text_color(hsla(if on { t.fg } else { t.fg_dim }))
+            .child(hidden_shell_peek_label(mode))
+            .on_click(move |_, w, cx| send(w, cx))
+    });
+    div().flex().flex_col().mb(px(24.))
+        .child(heading("Espiar shell escondida", Some("Onde abre a shell que um claude rodou por baixo quando você clica nela pelo cabeçalho do claude: numa janela por cima de tudo, ou num painel ao lado dele."), false, None, cx))
+        .child(div().flex().gap(px(8.)).children(options))
+        .into_any_element()
+}
+
 fn focus_follows_mouse_section(d: &SettingsDialog, cx: &mut Context<SettingsDialog>) -> AnyElement {
     let on = d.data.focus_follows_mouse;
     div().flex().flex_col().mb(px(24.))
@@ -183,7 +209,7 @@ fn focus_follows_mouse_section(d: &SettingsDialog, cx: &mut Context<SettingsDial
 pub fn sessions(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) -> AnyElement {
     let m = d.data.hibernate_minutes;
     let on = m > 0;
-    let mut col = div().flex().flex_col().child(pane_open_section(d, cx)).child(equalize_shape_section(d, cx)).child(focus_follows_mouse_section(d, cx)).child(heading(
+    let mut col = div().flex().flex_col().child(pane_open_section(d, cx)).child(equalize_shape_section(d, cx)).child(hidden_shell_peek_section(d, cx)).child(focus_follows_mouse_section(d, cx)).child(heading(
         "Hibernação",
         Some("Uma sessão do Claude parada no prompt custa uns 200MB de RAM pra não fazer nada. Hibernar é desligar o processo e ficar com a conversa: a linha continua na lateral, e o clique nela retoma de onde parou. Também dá pra hibernar uma sessão à mão, pelo menu da linha."),
         false,

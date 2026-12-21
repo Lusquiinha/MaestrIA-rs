@@ -21,6 +21,7 @@ pub enum Target {
     Worktree { root: String, path: String },
     Panel(String),
     Pane(String),
+    Shells(String),
     FooterAdd,
     Filter,
 }
@@ -152,6 +153,20 @@ fn panel_spec(store: &Store, t: &Tab) -> PanelMenu {
     }
 }
 
+pub fn shell_menu(shells: &[crate::panes::header::ShellChip]) -> Vec<MenuEntry<MenuAction>> {
+    shells
+        .iter()
+        .map(|sh| {
+            let (state, tone) = if sh.running { ("rodando", Tone::Green) } else { ("parada", Tone::Faint) };
+            let item = MenuItem::new(sh.title.clone(), MenuAction::PeekShell(sh.id.clone()))
+                .icon(icon::TERMINAL, Tone::Dim)
+                .subtitle(state, tone);
+            let item = if sh.watched { item.trailing(crate::chrome::menu::model::Trailing::Icon(icon::NOTIFICATIONS)) } else { item };
+            item.into()
+        })
+        .collect()
+}
+
 pub fn filter_entries(store: &Store) -> Vec<MenuEntry<MenuAction>> {
     let s = store.search();
     let place = |f: &Folder| FilterPlace {
@@ -196,6 +211,7 @@ pub fn entries(store: &Store, target: &Target) -> Vec<MenuEntry<MenuAction>> {
             .feature_by_id(id)
             .map(|f| builders::feature_menu(&ls, f.kind, f.folder_root == store.loose().root, theme_tint(f.tint)))
             .unwrap_or_default(),
+        Target::Shells(claude) => shell_menu(&crate::panes::header::shell_chips(store, claude)),
         Target::Panel(id) | Target::Pane(id) => store.tab(id).map(|t| panel::panel_menu(&panel_spec(store, t))).unwrap_or_default(),
         Target::Folder { root, within } => {
             let Some(f) = store.find_folder(root) else { return Vec::new() };

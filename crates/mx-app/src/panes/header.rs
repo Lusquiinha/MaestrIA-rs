@@ -48,6 +48,28 @@ pub struct Header {
     zoomed: bool,
     shared: bool,
     watches: Vec<(String, String)>,
+    shells: Vec<ShellChip>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ShellChip {
+    pub id: String,
+    pub title: String,
+    pub running: bool,
+    pub watched: bool,
+}
+
+pub fn shell_chips(store: &Store, claude: &str) -> Vec<ShellChip> {
+    store
+        .shells_of(claude)
+        .into_iter()
+        .map(|t| ShellChip {
+            id: t.id.clone(),
+            title: store.title(t),
+            running: store.shell_running(&t.id),
+            watched: !store.watches_on(&t.id).is_empty(),
+        })
+        .collect()
 }
 
 pub fn close_tooltip(shared: bool) -> String {
@@ -108,6 +130,7 @@ impl Header {
                     (w.label().to_owned(), format!("{who} está esperando {} nesta aba", w.label()))
                 })
                 .collect(),
+            shells: shell_chips(store, &t.id),
         }
     }
 
@@ -233,6 +256,9 @@ impl Header {
         }
         if let Some((label, tooltip)) = self.watches.first() {
             chips.push(watch_chip(mx, &self.id, label, tooltip, self.watches.len()));
+        }
+        if !self.shells.is_empty() {
+            chips.push(shells_chip(mx, &self.id, &self.shells));
         }
         let chips = div().flex().items_center().min_w_0().flex_1().children(dotted(mx, chips));
         let fade = if self.dim { 0.55 } else { 1. };
@@ -381,6 +407,34 @@ fn files_chip(mx: &Mx, tab: &str, count: usize, open: bool, area: &WeakEntity<Pa
         .into_any_element()
 }
 
+pub fn shells_label(n: usize) -> String {
+    if n == 1 { "1 shell".to_owned() } else { format!("{n} shells") }
+}
+
+fn shells_chip(mx: &Mx, tab: &str, shells: &[ShellChip]) -> AnyElement {
+    let claude = tab.to_owned();
+    div()
+        .id(SharedString::from(format!("pane-shells:{tab}")))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .px(px(6.))
+        .py(px(2.))
+        .rounded(px(5.))
+        .cursor_pointer()
+        .hover(|s| s.bg(mx.bg_hover))
+        .tooltip(tip("Shells que este claude abriu — clique pra espiar"))
+        .on_click(move |ev, _, cx: &mut App| {
+            cx.stop_propagation();
+            crate::app::menus::open_at(crate::app::menus::Target::Shells(claude.clone()), ev.position(), cx);
+        })
+        .child(icon(Icon::Terminal, 12., mx.fg_dim))
+        .child(div().text_size(px(11.)).text_color(mx.fg_dim).child(shells_label(shells.len())))
+        .when(shells.iter().any(|s| s.watched), |d| d.child(icon(Icon::Notifications, 11., mx.accent)))
+        .into_any_element()
+}
+
 const WATCH_LABEL_MAX: usize = 32;
 
 fn watch_chip(mx: &Mx, tab: &str, label: &str, tooltip: &str, count: usize) -> AnyElement {
@@ -526,6 +580,21 @@ mod tests {
             close_tooltip(false),
             "Tirar do painel — a sessão continua na lateral\nCtrl+Shift+W encerra a sessão"
         );
+    }
+
+    #[test]
+    fn header_lists_the_claude_shells() {
+        let mut r = crate::test_store::rig();
+        let mx = Mx::new(mx_theme::default_theme());
+        let c1 = r.claude("c1");
+        let alone = r.claude("alone");
+        let sh = r.hidden_shell(&c1, "build");
+        let of = |r: &crate::test_store::Rig, id: &str| Header::of(&r.s, &mx, r.s.tab(id).unwrap(), false, false).shells;
+        assert_eq!(of(&r, &c1), [ShellChip { id: sh.clone(), title: "build".into(), running: false, watched: false }]);
+        assert!(of(&r, &alone).is_empty());
+        r.terms.edit(&sh, |l| l.running = true);
+        r.wait_on(&sh);
+        assert_eq!(of(&r, &c1), [ShellChip { id: sh, title: "build".into(), running: true, watched: true }]);
     }
 
     #[test]

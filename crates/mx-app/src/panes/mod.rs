@@ -4,8 +4,9 @@ mod changes;
 mod drop;
 mod empty;
 mod grip;
-mod header;
+pub(crate) mod header;
 mod header_cache;
+pub(crate) mod peek;
 mod plugin_tiles;
 mod session_cards;
 mod suggestion_card;
@@ -170,6 +171,7 @@ impl PaneArea {
     fn overlay_open(&self, cx: &App) -> bool {
         crate::app::ui::get(cx).read(cx).top().is_some()
             || self.host.read(cx).store.modal().is_some()
+            || self.host.read(cx).store.peek().is_some()
             || self.layer.as_ref().is_some_and(|l| l.read(cx).covers())
     }
 

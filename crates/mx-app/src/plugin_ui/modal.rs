@@ -16,8 +16,8 @@ use crate::app::theme::{Mx, RADIUS};
 use crate::app::tooltip::tip;
 use crate::rfw_view::{BlocksMode, anchor_rect, named_icon, plugin_glyph};
 
-pub use motion::card_size;
-use motion::{Motion, end_rect, frame, on_screen};
+pub use motion::{BACKDROP, card_size, end_rect};
+use motion::{Motion, frame, on_screen};
 
 pub const DOCK: &str = "abrir como painel";
 pub const CLOSE_TIP: &str = "fechar (esc)";
@@ -45,7 +45,7 @@ struct Shown {
     height: Option<f64>,
 }
 
-fn icon_button(id: &'static str, icon: &str, tooltip: &'static str, mx: &Mx, on: impl Fn(&mut App) + 'static) -> AnyElement {
+pub(crate) fn icon_button(id: &'static str, icon: &str, tooltip: &'static str, mx: &Mx, on: impl Fn(&mut App) + 'static) -> AnyElement {
     div()
         .id(id)
         .flex_none()

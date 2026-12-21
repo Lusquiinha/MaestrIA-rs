@@ -64,6 +64,7 @@ pub fn data() -> SettingsData {
         cursor_shape: mx_core::persist::CursorShape::Beam,
         pane_open: mx_core::persist::PaneOpen::Auto,
         equalize_shape: mx_core::persist::EqualizeShape::Rows,
+        hidden_shell_peek: mx_core::persist::HiddenShellPeek::Float,
         focus_follows_mouse: false,
         status_bar_top: false,
         active_tray: false,

@@ -29,9 +29,13 @@ impl Store {
     pub fn busy_shells(&self, claude: &str) -> Vec<String> {
         self.shells_of(claude)
             .into_iter()
-            .filter(|t| !self.watches_on(&t.id).is_empty() || self.terms.get(&t.id).is_some_and(|term| term.runs_command()))
+            .filter(|t| !self.watches_on(&t.id).is_empty() || self.shell_running(&t.id))
             .map(|t| self.title(t))
             .collect()
+    }
+
+    pub fn shell_running(&self, id: &str) -> bool {
+        self.terms.get(id).is_some_and(|term| term.runs_command())
     }
 
     pub fn peek(&self) -> Option<&str> {
