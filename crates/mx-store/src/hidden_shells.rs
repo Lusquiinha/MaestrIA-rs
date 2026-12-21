@@ -13,6 +13,14 @@ impl Store {
             .collect()
     }
 
+    pub(crate) fn every_shell_of(&self, claude: &str) -> Vec<String> {
+        self.tabs
+            .iter()
+            .filter(|t| t.shell_of.as_deref() == Some(claude))
+            .map(|t| t.id.clone())
+            .collect()
+    }
+
     pub fn waited_shell(&self, claude: &str) -> Option<String> {
         self.shells_of(claude)
             .into_iter()

@@ -145,7 +145,7 @@ impl Store {
             let owner = entries
                 .iter()
                 .zip(restored.iter())
-                .find(|(e, _)| e.tab_id.as_deref() == Some(old_owner.as_str()) && e.shell_of.is_none())
+                .find(|(e, _)| e.shell_of.is_none() && [&e.tab_id, &e.shell_owner_id].iter().any(|id| id.as_deref() == Some(old_owner.as_str())))
                 .and_then(|(_, id)| id.clone());
             match owner {
                 Some(owner) => {

@@ -94,16 +94,7 @@ fn session_json_names_the_shell_owner() {
     assert!(c1.get("shellOf").is_none());
 }
 
-#[test]
-fn a_hidden_shell_follows_a_hibernated_claude() {
-    let mut rig = Rig::new();
-    rig.s1();
-    rig.panel("c1");
-    rig.tm("c1").session_id = Some("sess-1".into());
-    rig.tm("c1").hibernated = true;
-    rig.shell("sh");
-    rig.tm("sh").shell_of = Some("c1".into());
-    rig.tm("sh").embedded = true;
+fn restart_keeping(rig: &mut Rig, running: &[&str]) -> Rig {
     let layout = rig.s.config().layout.unwrap();
     let mut other = Rig::new();
     let root = setup(&mut other);
@@ -116,8 +107,24 @@ fn a_hidden_shell_follows_a_hibernated_claude() {
             p
         })
         .collect();
-    other.terms.still_running("sh");
+    for id in running {
+        other.terms.still_running(id);
+    }
     restore(&mut other, panes);
+    other
+}
+
+#[test]
+fn a_hidden_shell_follows_a_hibernated_claude() {
+    let mut rig = Rig::new();
+    rig.s1();
+    rig.panel("c1");
+    rig.tm("c1").session_id = Some("sess-1".into());
+    rig.tm("c1").hibernated = true;
+    rig.shell("sh");
+    rig.tm("sh").shell_of = Some("c1".into());
+    rig.tm("sh").embedded = true;
+    let mut other = restart_keeping(&mut rig, &["sh"]);
     let claude = other.s.tabs().iter().find(|t| t.id != "sh").unwrap().id.clone();
     assert!(other.t(&claude).hibernated);
     assert!(other.t("sh").embedded);
@@ -402,4 +409,31 @@ fn placing_an_already_placed_shell_does_nothing() {
     let order = rig.s.order();
     rig.s.place_shell_in_grid("sh");
     assert_eq!(rig.s.order(), order);
+}
+
+
+#[test]
+fn a_hidden_shell_survives_a_restart_after_its_claude_exited() {
+    let mut rig = Rig::new();
+    rig.s1();
+    rig.panel("c1");
+    rig.tm("c1").session_id = Some("sess-1".into());
+    rig.tm("c1").exited = true;
+    rig.shell("sh");
+    rig.tm("sh").shell_of = Some("c1".into());
+    rig.tm("sh").embedded = true;
+    let other = restart_keeping(&mut rig, &["sh"]);
+    let claude = other.s.tabs().iter().find(|t| t.id != "sh").unwrap().id.clone();
+    assert_eq!(other.t("sh").shell_of.as_deref(), Some(claude.as_str()));
+    assert!(other.t("sh").embedded);
+}
+
+#[test]
+fn a_hidden_shell_whose_claude_did_not_come_back_is_closed() {
+    let mut rig = Rig::new();
+    let root = setup(&mut rig);
+    rig.terms.still_running("sh");
+    restore(&mut rig, vec![pane(&root, "shell", "sh", Some("c1"))]);
+    assert!(rig.s.tab("sh").is_none());
+    assert_eq!(rig.terms.log("sh").kills, 1);
 }

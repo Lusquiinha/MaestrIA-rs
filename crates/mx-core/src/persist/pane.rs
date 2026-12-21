@@ -52,6 +52,7 @@ pub struct PaneEntry {
     pub memberships: Vec<Membership>,
     pub tab_id: Option<String>,
     pub shell_of: Option<String>,
+    pub shell_owner_id: Option<String>,
     pub restored: Option<Restored>,
 }
 
@@ -103,6 +104,7 @@ impl PaneEntry {
             memberships: Membership::list_in(pane),
             tab_id: owned("tabId"),
             shell_of: owned("shellOf"),
+            shell_owner_id: owned("shellOwnerId"),
             restored: Restored::from_json(pane.get("restored")),
         }
     }
