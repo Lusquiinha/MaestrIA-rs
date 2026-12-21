@@ -162,6 +162,9 @@ pub trait Term: TermInput + Send {
     fn runs_bash_tool(&self) -> bool {
         false
     }
+    fn runs_command(&self) -> bool {
+        false
+    }
     fn exited(&self) -> bool;
     fn exit_code(&self) -> Option<i32>;
     fn read_text(&self, _scrollback: usize) -> TermText {

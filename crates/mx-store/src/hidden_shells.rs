@@ -9,4 +9,19 @@ impl Store {
             .filter(|t| t.shell_of.as_deref() == Some(claude) && !t.exited)
             .collect()
     }
+
+    pub fn waited_shell(&self, claude: &str) -> Option<String> {
+        self.shells_of(claude)
+            .into_iter()
+            .find(|t| !self.watches_on(&t.id).is_empty())
+            .map(|t| self.title(t))
+    }
+
+    pub fn busy_shells(&self, claude: &str) -> Vec<String> {
+        self.shells_of(claude)
+            .into_iter()
+            .filter(|t| !self.watches_on(&t.id).is_empty() || self.terms.get(&t.id).is_some_and(|term| term.runs_command()))
+            .map(|t| self.title(t))
+            .collect()
+    }
 }

@@ -277,6 +277,10 @@ impl Store {
         if self.terms.get(id).is_some_and(|t| !t.exited()) {
             return;
         }
+        if tab.is_hidden_shell() {
+            self.close_tab(id);
+            return;
+        }
         let early = tab.kind == TabKind::Claude && self.now() - tab.started_at < EARLY_EXIT;
         let title = self.title(tab);
         let code = code.or_else(|| self.terms.get(id).and_then(|t| t.exit_code()));

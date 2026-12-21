@@ -43,6 +43,11 @@ impl Store {
 
     pub fn close_tab(&mut self, id: &str) -> Option<Tab> {
         let at = self.pos(id)?;
+        let shells: Vec<String> = self.shells_of(id).into_iter().map(|t| t.id.clone()).collect();
+        for shell in shells {
+            self.close_tab(&shell);
+        }
+        let at = self.pos(id).unwrap_or(at);
         let passive = {
             let t = &mut self.tabs[at];
             t.armed = false;

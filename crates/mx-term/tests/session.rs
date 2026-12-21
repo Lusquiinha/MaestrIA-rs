@@ -301,3 +301,13 @@ fn an_open_frame_comes_out_before_the_exit_line() {
     assert_eq!(t.row_text(0), "aultimo");
     assert!((1..4).any(|r| t.row_text(r).contains("[processo saiu com 0]")));
 }
+
+#[test]
+fn has_children_sees_a_running_child() {
+    let options = SpawnOptions { program: Some("/bin/sh".into()), args: vec!["-i".into()], ..Default::default() };
+    let mut t = TerminalSession::spawn(options, SIZE, TerminalPalette::default()).unwrap();
+    assert!(until(Duration::from_secs(5), || t.child_pid().is_some()));
+    assert!(!Term::runs_command(&t));
+    t.write_raw(b"sleep 2\r");
+    assert!(until(Duration::from_secs(2), || Term::runs_command(&t)));
+}

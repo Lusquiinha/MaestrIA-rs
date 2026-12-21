@@ -4,7 +4,12 @@ use serde_json::{Map, Value, json};
 use mx_core::model::TabKind;
 use mx_plugins::RpcError;
 
+use std::sync::Arc;
+
+use chrono::TimeDelta;
+
 use super::Rig;
+use crate::testing::FakeOutput;
 use super::session_api::{rpc, with};
 
 fn pane(root: &str, kind: &str, tab_id: &str, shell_of: Option<&str>) -> Map<String, Value> {
@@ -153,4 +158,96 @@ async fn open_shell_refuses_a_shell_of_that_is_not_a_live_claude() {
     assert_eq!(rpc(&mut rig, &p, "session.openShell", open("sh")).await.unwrap_err(), msg(shell_title));
     let dead_title = rig.s.title_of("dead");
     assert_eq!(rpc(&mut rig, &p, "session.openShell", open("dead")).await.unwrap_err(), msg(dead_title));
+}
+
+fn claude_with_shell(rig: &mut Rig) {
+    rig.s1();
+    rig.terms.outputs.lock().unwrap().insert("sh".into(), Arc::new(FakeOutput::default()));
+    rig.panel("c1");
+    rig.tm("c1").session_id = Some("sess-1".into());
+    rig.shell("sh");
+    rig.tm("sh").shell_of = Some("c1".into());
+    rig.tm("sh").embedded = true;
+}
+
+fn rested_beyond_the_limit(rig: &mut Rig) {
+    rig.turn("c1");
+    let now = rig.now();
+    rig.tm("c1").rested_at = Some(now - TimeDelta::minutes(31));
+}
+
+async fn watch(rig: &mut Rig) {
+    let p = with(&["terminal.read", "sessions.close"]);
+    rpc(rig, &p, "terminal.subscribe", json!({"tabId": "sh", "until": "^DONE"})).await.unwrap();
+}
+
+#[test]
+fn closing_a_claude_closes_its_shells() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.s.close_tab("c1");
+    assert!(rig.s.tab("sh").is_none());
+    assert_eq!(rig.terms.log("sh").kills, 1);
+}
+
+#[test]
+fn a_hidden_shell_that_exits_is_closed() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.terms.edit("sh", |l| l.exited = true);
+    rig.s.on_term_exit("sh", Some(0));
+    assert!(rig.s.tab("sh").is_none());
+    assert!(rig.s.shells_of("c1").is_empty());
+}
+
+#[tokio::test]
+async fn a_waited_shell_keeps_its_claude_awake() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rested_beyond_the_limit(&mut rig);
+    watch(&mut rig).await;
+    let now = rig.now();
+    rig.s.hibernate_idle(now);
+    assert!(!rig.t("c1").hibernated);
+
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rested_beyond_the_limit(&mut rig);
+    let now = rig.now();
+    rig.s.hibernate_idle(now);
+    assert!(rig.t("c1").hibernated);
+    assert!(rig.s.tab("sh").is_some());
+}
+
+#[tokio::test]
+async fn hibernating_by_hand_is_refused_while_a_shell_is_waited() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.turn("c1");
+    watch(&mut rig).await;
+    let close = with(&["sessions.close"]);
+    let e = rpc(&mut rig, &close, "session.hibernate", json!({"tabId": "c1"})).await.unwrap_err();
+    assert_eq!(e, RpcError::invalid("\"c1\" está esperando a shell \"sh\""));
+    assert!(!rig.t("c1").hibernated);
+}
+
+#[test]
+fn away_hibernation_leaves_hidden_shells_alone() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    let away = rig.s.hibernatable_away().unwrap();
+    assert!(!away.shells.contains(&"sh".to_owned()));
+}
+
+#[tokio::test]
+async fn busy_shells_names_waited_and_running_shells() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    assert!(rig.s.busy_shells("c1").is_empty());
+    rig.terms.edit("sh", |l| l.running = true);
+    assert_eq!(rig.s.busy_shells("c1"), ["sh"]);
+    rig.terms.edit("sh", |l| l.running = false);
+    watch(&mut rig).await;
+    assert_eq!(rig.s.busy_shells("c1"), ["sh"]);
+    assert_eq!(rig.s.waited_shell("c1").as_deref(), Some("sh"));
 }

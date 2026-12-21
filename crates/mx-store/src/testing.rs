@@ -51,6 +51,7 @@ pub struct TermLog {
     pub kept: bool,
     pub slept: bool,
     pub bash_tool: bool,
+    pub running: bool,
     pub screen: TermText,
     pub styled: TermScreen,
     pub raw: Vec<String>,
@@ -151,6 +152,10 @@ impl Term for FakeTerm {
 
     fn runs_bash_tool(&self) -> bool {
         self.log().bash_tool
+    }
+
+    fn runs_command(&self) -> bool {
+        self.log().running
     }
 
     fn exited(&self) -> bool {

@@ -96,6 +96,21 @@ fn children_of(pid: u32) -> Vec<u32> {
         .collect()
 }
 
+#[cfg(target_os = "linux")]
+pub fn has_children(pid: u32) -> bool {
+    !children_of(pid).is_empty()
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+pub fn has_children(pid: u32) -> bool {
+    has_child_in_listing(&ps_listing(), pid)
+}
+
+#[cfg(windows)]
+pub fn has_children(_: u32) -> bool {
+    false
+}
+
 #[cfg(all(unix, not(target_os = "linux")))]
 pub fn runs_bash_tool(pid: u32) -> bool {
     runs_bash_tool_by_ps(pid)
@@ -150,6 +165,14 @@ fn bash_tool_in_listing(listing: &str, pid: u32) -> bool {
         level = children.iter().map(|r| r.0).collect();
     }
     false
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn has_child_in_listing(listing: &str, pid: u32) -> bool {
+    listing
+        .lines()
+        .filter_map(|line| line.split_whitespace().nth(1)?.parse::<u32>().ok())
+        .any(|parent| parent == pid)
 }
 
 #[cfg(unix)]
