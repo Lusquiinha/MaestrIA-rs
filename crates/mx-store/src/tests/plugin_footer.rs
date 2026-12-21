@@ -82,8 +82,8 @@ fn rail_plugins_do_not_take_footer_slots_from_the_others() {
 #[test]
 fn an_embedded_terminal_in_a_modal_keeps_the_button_off_the_rail() {
     let mut rig = desk(&[("btop", tool("btop", json!([button("abrir")])))], &[]);
-    let shell = OpenShell { cwd: None, command: Some("btop".into()), label: None, owned: true, tag: None, embedded: true };
-    let term = rig.s.plugin_open_shell("btop", shell);
+    let shell = OpenShell { cwd: None, command: Some("btop".into()), label: None, owned: true, tag: None, embedded: true, shell_of: None };
+    let term = rig.s.plugin_open_shell("btop", shell).unwrap();
     let p = rig.s.plugins().unwrap().get("btop").unwrap();
     let blocks = vec![json!({"type": "terminal", "tabId": term}).as_object().unwrap().clone()];
     rig.s.view_open(&p, ViewOpen { view_id: "btop".into(), title: "btop".into(), blocks, modal: true, ..ViewOpen::default() });

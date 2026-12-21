@@ -190,19 +190,27 @@ impl Store {
         }
     }
 
-    pub(crate) fn plugin_open_shell(&mut self, plugin: &str, req: OpenShell) -> String {
+    pub(crate) fn plugin_open_shell(&mut self, plugin: &str, req: OpenShell) -> Result<String, RpcError> {
+        if let Some(claude) = &req.shell_of {
+            let live = self.tab(claude).ok_or_else(|| RpcError::no_tab(claude))?;
+            if live.kind != TabKind::Claude || live.exited {
+                return Err(RpcError::invalid(format!("\"{}\" não é uma sessão do claude", self.title(live))));
+            }
+        }
         let (folder, cwd) = self.plugin_place(req.cwd);
         let id = self.open_shell_with(&folder, Some(&cwd), req.command.as_deref(), None, None, !req.embedded);
+        let hidden = req.shell_of.is_some();
         if let Some(t) = self.tab_mut(&id) {
             t.custom_label = req.label;
-            t.embedded = req.embedded;
-            if req.owned {
+            t.embedded = req.embedded || hidden;
+            t.shell_of = req.shell_of;
+            if req.owned && !hidden {
                 t.owner = Some(plugin.to_owned());
                 t.owner_tag = req.tag;
             }
         }
         self.mark_tab(&id);
-        id
+        Ok(id)
     }
 
     pub(crate) fn plugin_suggestion_created(&mut self, plugin: &str, req: SuggestionCreated, reply: Reply<Option<CreatedSession>>) {

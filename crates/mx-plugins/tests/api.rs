@@ -207,7 +207,7 @@ async fn an_embedded_shell_is_owned_and_carries_its_tag() {
     assert_eq!(out.unwrap().to_string(), r#"{"tabId":"tab8"}"#);
     assert_eq!(
         host.calls(),
-        [r#"shell OpenShell { cwd: None, command: Some("docker exec -it db sh"), label: None, owned: true, tag: Some("e:db"), embedded: true }"#]
+        [r#"shell OpenShell { cwd: None, command: Some("docker exec -it db sh"), label: None, owned: true, tag: Some("e:db"), embedded: true, shell_of: None }"#]
     );
 }
 

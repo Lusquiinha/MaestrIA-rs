@@ -87,8 +87,8 @@ fn modal_views_live_outside_the_grid_until_docked() {
 fn closing_a_view_closes_its_embedded_terminals() {
     let mut rig = rig();
     let p = info(json!({}));
-    let req = OpenShell { cwd: Some("/repo".into()), command: Some("top".into()), label: None, owned: true, tag: Some("t".into()), embedded: true };
-    let term = rig.s.plugin_open_shell("demo", req);
+    let req = OpenShell { cwd: Some("/repo".into()), command: Some("top".into()), label: None, owned: true, tag: Some("t".into()), embedded: true, shell_of: None };
+    let term = rig.s.plugin_open_shell("demo", req).unwrap();
     assert!(!rig.s.is_open(&term));
     assert_eq!(rig.t(&term).owner.as_deref(), Some("demo"));
     let view = rig.s.view_open(&p, open("main", json!([{"type": "terminal", "tabId": term}]), false));
@@ -101,8 +101,8 @@ fn closing_a_view_closes_its_embedded_terminals() {
 fn closing_a_modal_closes_its_embedded_terminals() {
     let mut rig = rig();
     let p = info(json!({}));
-    let req = OpenShell { cwd: Some("/repo".into()), command: Some("top".into()), label: None, owned: true, tag: Some("t".into()), embedded: true };
-    let term = rig.s.plugin_open_shell("demo", req);
+    let req = OpenShell { cwd: Some("/repo".into()), command: Some("top".into()), label: None, owned: true, tag: Some("t".into()), embedded: true, shell_of: None };
+    let term = rig.s.plugin_open_shell("demo", req).unwrap();
     rig.s.view_open(&p, open("main", json!([{"type": "terminal", "tabId": term}]), true));
     assert!(rig.s.modal().is_some());
     rig.s.close_modal();
@@ -263,8 +263,8 @@ fn suggestion_created_runs_the_tracked_choice() {
 #[test]
 fn owned_shells_without_embedding_take_a_pane() {
     let mut rig = rig();
-    let req = OpenShell { cwd: None, command: None, label: Some("tail".into()), owned: true, tag: None, embedded: false };
-    let id = rig.s.plugin_open_shell("demo", req);
+    let req = OpenShell { cwd: None, command: None, label: Some("tail".into()), owned: true, tag: None, embedded: false, shell_of: None };
+    let id = rig.s.plugin_open_shell("demo", req).unwrap();
     assert!(rig.s.is_open(&id));
     assert_eq!(rig.t(&id).kind, TabKind::Shell);
     assert_eq!(rig.s.open_windows("demo"), 1);

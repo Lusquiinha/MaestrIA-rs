@@ -168,7 +168,7 @@ impl PluginHostApi for PluginHost {
 
     fn open_shell(&self, plugin: &PluginInfo, request: OpenShell) -> HostResult<'_, String> {
         let p = plugin.id.clone();
-        self.run(move |s| Ok(s.plugin_open_shell(&p, request)))
+        self.run(move |s| s.plugin_open_shell(&p, request))
     }
 
     fn send_keys(&self, _: &PluginInfo, request: SendKeys) -> HostResult<'_, ()> {

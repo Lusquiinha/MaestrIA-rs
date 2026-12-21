@@ -168,7 +168,8 @@ async fn dispatch(
         }
         "session.openShell" => {
             need(p, Permission::SessionsCreate)?;
-            let embedded = is_true(params, "embedded");
+            let shell_of = opt_text(params, "shellOf");
+            let embedded = is_true(params, "embedded") || shell_of.is_some();
             let request = OpenShell {
                 cwd: opt_text(params, "cwd"),
                 command: opt_text(params, "command"),
@@ -176,6 +177,7 @@ async fn dispatch(
                 owned: is_true(params, "owned") || embedded,
                 tag: opt_text(params, "tag"),
                 embedded,
+                shell_of,
             };
             let tab = api.open_shell(p, request).await?;
             Ok(obj(&[("tabId", Value::from(tab))]))

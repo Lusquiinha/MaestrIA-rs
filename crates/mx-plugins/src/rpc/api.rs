@@ -66,6 +66,7 @@ pub struct OpenShell {
     pub owned: bool,
     pub tag: Option<String>,
     pub embedded: bool,
+    pub shell_of: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

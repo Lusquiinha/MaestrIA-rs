@@ -27,11 +27,11 @@ fn plugin(id: &str, perms: &[&str], dir: &Path, data: &Path) -> PluginInfo {
     }
 }
 
-fn with(perms: &[&str]) -> PluginInfo {
+pub(super) fn with(perms: &[&str]) -> PluginInfo {
     plugin("q", perms, Path::new("/nao/existe"), Path::new("/nao/existe-dados"))
 }
 
-async fn rpc(rig: &mut Rig, p: &PluginInfo, method: &str, params: Value) -> Result<Value, RpcError> {
+pub(super) async fn rpc(rig: &mut Rig, p: &PluginInfo, method: &str, params: Value) -> Result<Value, RpcError> {
     let d = HostDispatcher::new(rig.s.plugin_host());
     let (p, method) = (p.clone(), method.to_owned());
     let params = params.as_object().unwrap().clone();

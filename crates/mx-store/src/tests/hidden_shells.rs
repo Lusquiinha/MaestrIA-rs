@@ -1,7 +1,11 @@
 use mx_core::persist::Layout;
 use serde_json::{Map, Value, json};
 
+use mx_core::model::TabKind;
+use mx_plugins::RpcError;
+
 use super::Rig;
+use super::session_api::{rpc, with};
 
 fn pane(root: &str, kind: &str, tab_id: &str, shell_of: Option<&str>) -> Map<String, Value> {
     let mut p = json!({"folderRoot": root, "kind": kind, "cwd": root, "tabId": tab_id})
@@ -112,4 +116,41 @@ fn a_hidden_shell_follows_a_hibernated_claude() {
     assert!(other.t(&claude).hibernated);
     assert!(other.t("sh").embedded);
     assert_eq!(other.t("sh").shell_of.as_deref(), Some(claude.as_str()));
+}
+
+#[tokio::test]
+async fn open_shell_with_shell_of_hides_it_under_the_claude() {
+    let mut rig = Rig::new();
+    rig.s1();
+    rig.panel("c1");
+    let focus = rig.s.focused_pane_id().map(str::to_owned);
+    let out = rpc(&mut rig, &with(&["sessions.create"]), "session.openShell", json!({"cwd": "/repo", "shellOf": "c1"}))
+        .await
+        .unwrap();
+    let id = out["tabId"].as_str().unwrap().to_owned();
+    let tab = rig.t(&id);
+    assert!(tab.embedded);
+    assert_eq!(tab.shell_of.as_deref(), Some("c1"));
+    assert_eq!(tab.owner, None);
+    assert!(!rig.s.order().contains(&id));
+    assert_eq!(rig.s.focused_pane_id().map(str::to_owned), focus);
+    assert!(rig.s.shells_of("c1").iter().any(|t| t.id == id));
+}
+
+#[tokio::test]
+async fn open_shell_refuses_a_shell_of_that_is_not_a_live_claude() {
+    let mut rig = Rig::new();
+    rig.s1();
+    rig.panel("c1");
+    rig.shell("sh");
+    rig.add_tab("dead", "/repo", TabKind::Claude, "/repo", Some("dead"));
+    rig.tm("dead").exited = true;
+    let p = with(&["sessions.create"]);
+    let open = |of: &str| json!({"cwd": "/repo", "shellOf": of});
+    assert_eq!(rpc(&mut rig, &p, "session.openShell", open("nope")).await.unwrap_err(), RpcError::no_tab("nope"));
+    let msg = |t: String| RpcError::invalid(format!("\"{t}\" não é uma sessão do claude"));
+    let shell_title = rig.s.title_of("sh");
+    assert_eq!(rpc(&mut rig, &p, "session.openShell", open("sh")).await.unwrap_err(), msg(shell_title));
+    let dead_title = rig.s.title_of("dead");
+    assert_eq!(rpc(&mut rig, &p, "session.openShell", open("dead")).await.unwrap_err(), msg(dead_title));
 }
