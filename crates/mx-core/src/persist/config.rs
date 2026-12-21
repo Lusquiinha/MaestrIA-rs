@@ -84,6 +84,28 @@ impl PaneOpen {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HiddenShellPeek {
+    #[default]
+    Float,
+    Beside,
+}
+
+impl HiddenShellPeek {
+    pub const ALL: [HiddenShellPeek; 2] = [HiddenShellPeek::Float, HiddenShellPeek::Beside];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            HiddenShellPeek::Float => "float",
+            HiddenShellPeek::Beside => "beside",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<HiddenShellPeek> {
+        Self::ALL.into_iter().find(|s| s.key() == key)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EqualizeShape {
     #[default]
     Rows,
@@ -268,6 +290,7 @@ pub struct Config {
     pub typography: Typography,
     pub cursor_shape: CursorShape,
     pub pane_open: PaneOpen,
+    pub hidden_shell_peek: HiddenShellPeek,
     pub equalize_shape: EqualizeShape,
     pub focus_follows_mouse: bool,
     pub shortcuts: Obj,
@@ -307,6 +330,7 @@ impl Default for Config {
             typography: Typography::default(),
             cursor_shape: CursorShape::Block,
             pane_open: PaneOpen::Replace,
+            hidden_shell_peek: HiddenShellPeek::Float,
             equalize_shape: EqualizeShape::Rows,
             focus_follows_mouse: false,
             shortcuts: Obj::new(),
@@ -399,6 +423,9 @@ impl Config {
         }
         if self.pane_open != PaneOpen::Replace {
             m.insert("paneOpen".into(), json!(self.pane_open.key()));
+        }
+        if self.hidden_shell_peek != HiddenShellPeek::Float {
+            m.insert("hiddenShellPeek".into(), json!(self.hidden_shell_peek.key()));
         }
         if self.equalize_shape != EqualizeShape::Rows {
             m.insert("equalizeShape".into(), json!(self.equalize_shape.key()));

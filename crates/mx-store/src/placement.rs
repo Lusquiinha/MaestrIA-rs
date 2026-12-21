@@ -96,6 +96,9 @@ impl Store {
     fn select_now(&mut self, id: &str, how: How) {
         let how = self.resolve(how);
         let Some(tab) = self.tab(id) else { return };
+        if tab.is_hidden_shell() {
+            return self.peek_shell(id);
+        }
         if tab.embedded {
             return;
         }

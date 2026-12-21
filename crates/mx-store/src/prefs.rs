@@ -1,6 +1,6 @@
 use mx_core::json::Obj;
 use mx_core::persist::{
-    CursorShape, EqualizeShape, PaneOpen, DEFAULT_HIBERNATE_MINUTES, DEFAULT_SIDEBAR_WIDTH, MAX_HIBERNATE_MINUTES, MAX_SIDEBAR_WIDTH,
+    CursorShape, EqualizeShape, HiddenShellPeek, PaneOpen, DEFAULT_HIBERNATE_MINUTES, DEFAULT_SIDEBAR_WIDTH, MAX_HIBERNATE_MINUTES, MAX_SIDEBAR_WIDTH,
     MIN_SIDEBAR_WIDTH, Typography,
 };
 use serde_json::Value;
@@ -14,6 +14,7 @@ pub struct Prefs {
     pub typography: Typography,
     pub cursor_shape: CursorShape,
     pub pane_open: PaneOpen,
+    pub hidden_shell_peek: HiddenShellPeek,
     pub equalize_shape: EqualizeShape,
     pub focus_follows_mouse: bool,
     pub sidebar_width: f64,
@@ -42,6 +43,7 @@ impl Default for Prefs {
             typography: Typography::default(),
             cursor_shape: CursorShape::Block,
             pane_open: PaneOpen::Replace,
+            hidden_shell_peek: HiddenShellPeek::Float,
             equalize_shape: EqualizeShape::Rows,
             focus_follows_mouse: false,
             sidebar_width: DEFAULT_SIDEBAR_WIDTH,
@@ -97,6 +99,10 @@ impl Store {
 
     pub fn set_pane_open(&mut self, mode: PaneOpen) {
         self.set_pref(mode, |p| &mut p.pane_open);
+    }
+
+    pub fn set_hidden_shell_peek(&mut self, mode: HiddenShellPeek) {
+        self.set_pref(mode, |p| &mut p.hidden_shell_peek);
     }
 
     pub fn set_equalize_shape(&mut self, shape: EqualizeShape) {

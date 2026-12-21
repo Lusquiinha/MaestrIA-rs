@@ -1,4 +1,5 @@
-use mx_core::persist::Layout;
+use mx_core::persist::{HiddenShellPeek, Layout};
+use crate::placement::How;
 use serde_json::{Map, Value, json};
 
 use mx_core::model::TabKind;
@@ -259,4 +260,99 @@ async fn hibernate_itself_skips_a_session_with_a_waited_shell() {
     watch(&mut rig).await;
     rig.s.hibernate("c1");
     assert!(!rig.t("c1").hibernated);
+}
+
+#[test]
+fn peeking_floats_by_default_and_closes() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.s.select("c1");
+    rig.s.peek_shell("sh");
+    assert_eq!(rig.s.peek(), Some("sh"));
+    assert!(!rig.s.order().contains(&"sh".to_owned()));
+    rig.s.close_peek();
+    assert_eq!(rig.s.peek(), None);
+    assert!(rig.t("sh").embedded);
+    assert!(rig.s.tab("sh").is_some());
+}
+
+#[test]
+fn peeking_beside_places_the_shell_next_to_its_claude() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.s.select("c1");
+    rig.s.set_hidden_shell_peek(HiddenShellPeek::Beside);
+    rig.s.peek_shell("sh");
+    assert_eq!(rig.s.peek(), None);
+    let order = rig.s.order();
+    let at = order.iter().position(|t| t == "c1").unwrap();
+    assert_eq!(order.get(at + 1).map(String::as_str), Some("sh"));
+    assert!(!rig.t("sh").embedded);
+    assert_eq!(rig.t("sh").shell_of.as_deref(), Some("c1"));
+}
+
+#[test]
+fn peeking_beside_falls_back_to_floating_when_the_claude_is_not_here() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.s.set_hidden_shell_peek(HiddenShellPeek::Beside);
+    rig.s.peek_shell("sh");
+    assert_eq!(rig.s.peek(), Some("sh"));
+    assert!(rig.t("sh").embedded);
+}
+
+#[test]
+fn dismissing_a_placed_shell_hides_it_again() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.s.select("c1");
+    rig.s.place_shell_in_grid("sh");
+    assert!(rig.s.order().contains(&"sh".to_owned()));
+    rig.s.dismiss("sh");
+    assert!(!rig.s.order().contains(&"sh".to_owned()));
+    assert!(rig.t("sh").embedded);
+    assert!(!rig.t("sh").exited);
+    assert_eq!(rig.s.shells_of("c1").len(), 1);
+}
+
+#[tokio::test]
+async fn focusing_a_hidden_shell_peeks_it() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.s.select("c1");
+    rpc(&mut rig, &with(&["layout"]), "pane.focus", json!({"tabId": "sh"})).await.unwrap();
+    assert_eq!(rig.s.peek(), Some("sh"));
+}
+
+#[tokio::test]
+async fn focusing_a_shell_of_a_hibernated_session_peeks_without_waking_it() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.tm("c1").hibernated = true;
+    rpc(&mut rig, &with(&["layout"]), "pane.focus", json!({"tabId": "sh"})).await.unwrap();
+    assert_eq!(rig.s.peek(), Some("sh"));
+    assert!(rig.t("c1").hibernated);
+}
+
+#[test]
+fn selecting_a_hidden_shell_peeks_instead_of_placing() {
+    let mut rig = Rig::new();
+    claude_with_shell(&mut rig);
+    rig.s.select("c1");
+    let before = rig.s.order();
+    rig.s.select_with("sh", How::Replace);
+    assert_eq!(rig.s.peek(), Some("sh"));
+    assert_eq!(rig.s.order(), before);
+}
+
+#[tokio::test]
+async fn the_peek_preference_is_an_app_setting() {
+    let mut rig = Rig::new();
+    rig.s1();
+    let p = with(&["app.control"]);
+    rpc(&mut rig, &p, "settings.app.set", json!({"key": "hiddenShellPeek", "value": "beside"})).await.unwrap();
+    assert_eq!(rig.s.prefs().hidden_shell_peek, HiddenShellPeek::Beside);
+    assert_eq!(rig.s.config().hidden_shell_peek, HiddenShellPeek::Beside);
+    let e = rpc(&mut rig, &p, "settings.app.set", json!({"key": "hiddenShellPeek", "value": "x"})).await.unwrap_err();
+    assert_eq!(e, RpcError::invalid("\"hiddenShellPeek\" é float ou beside"));
 }

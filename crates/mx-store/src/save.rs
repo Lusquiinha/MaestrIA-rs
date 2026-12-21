@@ -88,6 +88,7 @@ impl Store {
             typography: p.typography.clone(),
             cursor_shape: p.cursor_shape,
             pane_open: p.pane_open,
+            hidden_shell_peek: p.hidden_shell_peek,
             equalize_shape: p.equalize_shape,
             focus_follows_mouse: p.focus_follows_mouse,
             shortcuts: p.shortcuts.clone(),

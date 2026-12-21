@@ -29,6 +29,9 @@ impl Store {
         if !self.is_open(id) {
             return;
         }
+        if self.tab(id).is_some_and(|t| t.shell_of.is_some()) {
+            return self.hide_shell(id);
+        }
         if self.shared_here(id) {
             self.leave_here(id);
             return;

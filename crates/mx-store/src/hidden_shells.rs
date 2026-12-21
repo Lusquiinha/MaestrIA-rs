@@ -1,5 +1,8 @@
 use mx_core::model::Tab;
 
+use mx_core::persist::HiddenShellPeek;
+
+use crate::changes::Areas;
 use crate::store::Store;
 
 impl Store {
@@ -29,5 +32,49 @@ impl Store {
             .filter(|t| !self.watches_on(&t.id).is_empty() || self.terms.get(&t.id).is_some_and(|term| term.runs_command()))
             .map(|t| self.title(t))
             .collect()
+    }
+
+    pub fn peek(&self) -> Option<&str> {
+        self.peek.as_deref()
+    }
+
+    pub fn peek_shell(&mut self, id: &str) {
+        let Some(owner) = self.tab(id).filter(|t| t.is_hidden_shell()).and_then(|t| t.shell_of.clone()) else {
+            return;
+        };
+        if self.prefs.hidden_shell_peek == HiddenShellPeek::Beside && self.is_open(&owner) {
+            return self.place_shell_in_grid(id);
+        }
+        self.peek = Some(id.to_owned());
+        self.mark(Areas::PANES | Areas::PLUGINS);
+    }
+
+    pub fn close_peek(&mut self) {
+        if self.peek.take().is_some() {
+            self.mark(Areas::PANES | Areas::PLUGINS);
+        }
+    }
+
+    pub fn place_shell_in_grid(&mut self, id: &str) {
+        let Some(owner) = self.tab(id).and_then(|t| t.shell_of.clone()) else {
+            return;
+        };
+        self.peek = None;
+        if let Some(t) = self.tab_mut(id) {
+            t.embedded = false;
+        }
+        self.place_beside(id, Some(&owner));
+        self.focused = Some(id.to_owned());
+        self.save();
+        self.mark(Areas::PANES | Areas::SIDEBAR | Areas::PLUGINS);
+    }
+
+    pub(crate) fn hide_shell(&mut self, id: &str) {
+        self.tracked(|s| s.drop_from_tree(id));
+        if let Some(t) = self.tab_mut(id) {
+            t.embedded = true;
+        }
+        self.save();
+        self.mark(Areas::PANES | Areas::SIDEBAR);
     }
 }

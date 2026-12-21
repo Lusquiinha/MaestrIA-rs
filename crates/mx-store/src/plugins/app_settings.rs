@@ -1,16 +1,17 @@
-use mx_core::persist::{CursorShape, EqualizeShape, PaneOpen, Typography};
+use mx_core::persist::{CursorShape, EqualizeShape, HiddenShellPeek, PaneOpen, Typography};
 use mx_plugins::rpc::RpcError;
 use serde_json::{Map, Value, json};
 
 use crate::store::Store;
 
-const APP_SETTINGS: [&str; 19] = [
+const APP_SETTINGS: [&str; 20] = [
     "theme",
     "font",
     "fontSize",
     "lineHeight",
     "cursorShape",
     "paneOpen",
+    "hiddenShellPeek",
     "equalizeShape",
     "focusFollowsMouse",
     "statusBarTop",
@@ -64,6 +65,7 @@ impl Store {
             "lineHeight" => json!(p.typography.line),
             "cursorShape" => json!(p.cursor_shape.key()),
             "paneOpen" => json!(p.pane_open.key()),
+            "hiddenShellPeek" => json!(p.hidden_shell_peek.key()),
             "equalizeShape" => json!(p.equalize_shape.key()),
             "focusFollowsMouse" => json!(p.focus_follows_mouse),
             "statusBarTop" => json!(p.status_bar_top),
@@ -108,6 +110,7 @@ impl Store {
             "lineHeight" => self.set_typography(Typography::new(Some(&t.mono), Some(t.size), Some(number(key, value)?))),
             "cursorShape" => self.set_cursor_shape(choice(key, value, &CursorShape::ALL, CursorShape::key)?),
             "paneOpen" => self.set_pane_open(choice(key, value, &PaneOpen::ALL, PaneOpen::key)?),
+            "hiddenShellPeek" => self.set_hidden_shell_peek(choice(key, value, &HiddenShellPeek::ALL, HiddenShellPeek::key)?),
             "equalizeShape" => self.set_equalize_shape(choice(key, value, &EqualizeShape::ALL, EqualizeShape::key)?),
             "focusFollowsMouse" => self.set_focus_follows_mouse(flag(key, value)?),
             "statusBarTop" => self.set_status_bar_top(flag(key, value)?),
