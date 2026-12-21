@@ -158,7 +158,7 @@ impl Log {
     }
 
     fn trim(&mut self) {
-        if self.text.len() <= self.kept {
+        if self.text.len() <= self.kept + self.kept / 2 {
             return;
         }
         let mut cut = self.text.len() - self.kept;
@@ -307,8 +307,10 @@ mod tests {
         let log = OutputLog::with_capacity(8);
         log.feed(b"\x1b]133;D\x07abcdef");
         log.feed(b"ghijkl");
+        assert_eq!(log.read(0).from, 0);
+        log.feed(b"m");
         let out = log.read(0);
-        assert_eq!((out.text.as_str(), out.from, out.end), ("efghijkl", 4, 12));
+        assert_eq!((out.text.as_str(), out.from, out.end), ("fghijklm", 5, 13));
         assert!(out.marks.is_empty());
     }
 

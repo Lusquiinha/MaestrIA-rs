@@ -66,14 +66,14 @@ impl WaitSpec {
 pub async fn wait_for(tap: Arc<dyn OutputTap>, spec: WaitSpec) -> Value {
     let since = spec.since.unwrap_or_else(|| tap.end());
     let deadline = tokio::time::Instant::now() + spec.timeout;
-    let mut scanned = since;
+    let mut scan = Scan { cursor: since, output_start: None };
     loop {
-        let out = tap.read(since);
-        if let Some(found) = settle(&out, &spec, since, &mut scanned) {
+        let out = tap.read(scan.cursor);
+        if let Some(found) = scan.settle(&*tap, &out, &spec, since) {
             return found;
         }
         if let Some(code) = out.exited {
-            return ended(&out, since, "exited", json!({"exitCode": code}));
+            return ended(&tap.read(since), since, "exited", json!({"exitCode": code}));
         }
         if tokio::time::timeout_at(deadline, tap.changed(out.version)).await.is_err() {
             let out = tap.read(since);
@@ -86,53 +86,61 @@ pub async fn wait_for(tap: Arc<dyn OutputTap>, spec: WaitSpec) -> Value {
     }
 }
 
-fn settle(out: &TermOutput, spec: &WaitSpec, since: u64, scanned: &mut u64) -> Option<Value> {
-    match &spec.until {
-        Until::Pattern(re) => matched(out, re, spec.context, since, scanned),
-        Until::CommandFinished => finished(out, since),
-    }
+struct Scan {
+    cursor: u64,
+    output_start: Option<u64>,
 }
 
-fn matched(out: &TermOutput, re: &Regex, context: usize, since: u64, scanned: &mut u64) -> Option<Value> {
-    let text = out.text.as_str();
-    let resume = line_start(text, at(out, *scanned));
-    let Some(m) = re.find_at(text, resume) else {
-        *scanned = out.from + line_start(text, text.len()) as u64;
-        return None;
-    };
-    let first = back_lines(text, line_start(text, m.start()), context);
-    let last = forward_lines(text, m.end(), context);
-    Some(json!({
-        "status": "matched",
-        "match": m.as_str(),
-        "text": clip_head(&text[first..last]),
-        "next": out.from + m.end() as u64,
-        "end": out.end,
-        "truncated": out.from > since,
-    }))
-}
-
-fn finished(out: &TermOutput, since: u64) -> Option<Value> {
-    let mut output_start = None;
-    for &(offset, mark) in &out.marks {
-        match mark {
-            ShellMark::OutputStart => output_start = Some(offset),
-            ShellMark::Finished(code) => {
-                let start = at(out, output_start.unwrap_or(out.from));
-                let end = at(out, offset);
-                return Some(json!({
-                    "status": "finished",
-                    "exitCode": code,
-                    "output": clip_head(&out.text[start..end]),
-                    "next": offset,
-                    "end": out.end,
-                    "truncated": out.from > since,
-                }));
-            }
-            _ => {}
+impl Scan {
+    fn settle(&mut self, tap: &dyn OutputTap, out: &TermOutput, spec: &WaitSpec, since: u64) -> Option<Value> {
+        match &spec.until {
+            Until::Pattern(re) => self.matched(tap, out, re, spec.context, since),
+            Until::CommandFinished => self.finished(tap, out, since),
         }
     }
-    None
+
+    fn matched(&mut self, tap: &dyn OutputTap, out: &TermOutput, re: &Regex, context: usize, since: u64) -> Option<Value> {
+        let Some(m) = re.find(&out.text) else {
+            self.cursor = out.from + line_start(&out.text, out.text.len()) as u64;
+            return None;
+        };
+        let (start, end) = (out.from + m.start() as u64, out.from + m.end() as u64);
+        let whole = tap.read(since);
+        let text = whole.text.as_str();
+        let first = back_lines(text, line_start(text, at(&whole, start)), context);
+        let last = forward_lines(text, at(&whole, end), context);
+        Some(json!({
+            "status": "matched",
+            "match": m.as_str(),
+            "text": clip_head(&text[first..last]),
+            "next": end,
+            "end": whole.end,
+            "truncated": whole.from > since,
+        }))
+    }
+
+    fn finished(&mut self, tap: &dyn OutputTap, out: &TermOutput, since: u64) -> Option<Value> {
+        for &(offset, mark) in &out.marks {
+            match mark {
+                ShellMark::OutputStart => self.output_start = Some(offset),
+                ShellMark::Finished(code) => {
+                    let whole = tap.read(self.output_start.unwrap_or(since));
+                    let end = at(&whole, offset);
+                    return Some(json!({
+                        "status": "finished",
+                        "exitCode": code,
+                        "output": clip_head(&whole.text[..end]),
+                        "next": offset,
+                        "end": whole.end,
+                        "truncated": whole.from > self.output_start.unwrap_or(since),
+                    }));
+                }
+                _ => {}
+            }
+        }
+        self.cursor = out.end;
+        None
+    }
 }
 
 fn ended(out: &TermOutput, since: u64, status: &str, extra: Value) -> Value {
@@ -309,6 +317,20 @@ mod tests {
         assert_eq!(v["status"], "finished");
         assert_eq!(v["exitCode"], 2);
         assert_eq!(v["output"], "building\nerror\n");
+    }
+
+    #[tokio::test]
+    async fn keeps_the_output_start_seen_in_an_earlier_chunk() {
+        let tap = Tap::new();
+        let waiting = tokio::spawn(wait_for(tap.clone(), WaitSpec::new(Until::CommandFinished)));
+        tokio::task::yield_now().await;
+        tap.print("$ reindex\n", &[(10, ShellMark::OutputStart)]);
+        tokio::task::yield_now().await;
+        tap.print("REINDEX\n", &[]);
+        tokio::task::yield_now().await;
+        tap.print("$ ", &[(0, ShellMark::Finished(Some(0)))]);
+        let v = waiting.await.unwrap();
+        assert_eq!((v["status"].as_str(), v["output"].as_str()), (Some("finished"), Some("REINDEX\n")));
     }
 
     #[tokio::test]

@@ -325,8 +325,14 @@ impl OutputTap for Printed {
     fn end(&self) -> u64 {
         self.0.end
     }
-    fn read(&self, _: u64) -> TermOutput {
-        self.0.clone()
+    fn read(&self, from: u64) -> TermOutput {
+        let from = from.min(self.0.end);
+        TermOutput {
+            text: self.0.text[from as usize..].to_owned(),
+            from,
+            marks: self.0.marks.iter().filter(|(at, _)| *at >= from).copied().collect(),
+            ..self.0.clone()
+        }
     }
     fn changed(&self, _: u64) -> BoxFuture<'static, ()> {
         Box::pin(std::future::pending())
